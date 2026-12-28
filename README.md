@@ -9,6 +9,13 @@
     An open-source macOS USB MTP engine, background RPC service, native desktop browser, and add-on for
     <a href="https://github.com/gelenmedya/rustyfiles">RustyFiles</a>.
   </p>
+
+  <p>
+    <a href="https://droidbridge.codesec.me"><strong>Website</strong></a> ·
+    <a href="https://droidbridge.codesec.me/docs/">Documentation</a> ·
+    <a href="https://droidbridge.codesec.me/download/">Download</a> ·
+    <a href="https://github.com/altafpasha/droidbridge/releases/tag/v0.1.1">v0.1.1 Release</a>
+  </p>
 </div>
 
 ---
@@ -63,7 +70,7 @@ Detailed design notes, security invariants, and JSON-RPC schemas live in [docs/a
 
 ## Download
 
-Download the latest release (`v0.1.1`) from [GitHub Releases](https://github.com/altafpasha/droidbridge/releases/tag/v0.1.1):
+Download the latest release (`v0.1.1`) from the [DroidBridge Download Page](https://droidbridge.codesec.me/download/) or [GitHub Releases](https://github.com/altafpasha/droidbridge/releases/tag/v0.1.1):
 
 | Mac Architecture | Standalone Installer (DMG) | RustyFiles Add-on Archive (ZIP) |
 | :--- | :--- | :--- |
@@ -144,9 +151,10 @@ See [docs/hardware-verification.md](docs/hardware-verification.md) for the compl
 
 ## Packaging, Release & Roadmap
 
+- Official website & documentation portal: [droidbridge.codesec.me](https://droidbridge.codesec.me) ([Docs](https://droidbridge.codesec.me/docs/))
 - Packaging & CI/signing workflow: [docs/release-process.md](docs/release-process.md) and [docs/code-signing-and-notarization.md](docs/code-signing-and-notarization.md).
 - Marketplace metadata template: [docs/addons-entry.json](docs/addons-entry.json) (validated by [scripts/verify-addons-entry.py](scripts/verify-addons-entry.py)).
-- Planned milestones (USB stability first, followed by Wi-Fi transport and UX improvements): [ROADMAP.md](ROADMAP.md) & [CHANGELOG.md](CHANGELOG.md).
+- Planned milestones (USB stability first, followed by Wi-Fi Connect, ADB Bridge, and UX improvements — see [Coming Soon](https://droidbridge.codesec.me/#coming-soon)): [ROADMAP.md](ROADMAP.md) & [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing & Support
 
