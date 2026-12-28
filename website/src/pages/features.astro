@@ -104,19 +104,25 @@ const breadcrumbs = [
       </div>
 
       <div class="card-surface rounded-2xl p-7">
-        <span class="rounded-full border border-slate-500/30 bg-slate-500/10 px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-          Not Yet Implemented (Planned Roadmap)
+        <span class="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-[var(--accent-text)]">
+          Coming Soon · Planned Roadmap
         </span>
-        <h2 class="mt-4 text-xl font-bold text-[var(--text)]">Explicit Boundaries &amp; Future Work</h2>
+        <h2 id="coming-soon" class="mt-4 text-xl font-bold text-[var(--text)]">Upcoming Transports &amp; Hardening</h2>
+        <p class="mt-2 text-xs text-[var(--text-muted)]">
+          Current v0.1.1 ships strictly USB MTP. Items below are planned and not yet implemented.
+        </p>
         <ul class="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
           <li>
-            <strong class="text-[var(--text)]">No ADB or Wireless Transfer Yet:</strong> Initial transport is strictly USB MTP. Wi-Fi / LAN transfer is planned only after broader multi-OEM USB MTP hardening.
+            <strong class="text-[var(--text)]">Wi-Fi Wireless Connect (Coming Soon):</strong> Local LAN / Wi-Fi pairing for browsing and transfers without a USB cable—targeted strictly after multi-OEM USB MTP stability is complete.
           </li>
           <li>
-            <strong class="text-[var(--text)]">Hardware Verification Matrix:</strong> Verified physically on macOS arm64 + OnePlus 13R; multi-OEM (Samsung, Pixel), physical microSD hardware, mid-transfer physical cable-pull soak tests, and native Intel Mac hardware execution remain on the Phase 2 hardening checklist.
+            <strong class="text-[var(--text)]">ADB Support Mode (Coming Soon):</strong> Optional ADB transport &amp; developer filesystem bridge alongside user-space MTP for devices where MTP is restricted.
           </li>
           <li>
-            <strong class="text-[var(--text)]">Code Signing:</strong> Community builds are currently ad-hoc signed without Apple notarization until Developer ID CI secrets are provisioned.
+            <strong class="text-[var(--text)]">Inline Previews &amp; QuickLook (Coming Soon):</strong> Thumbnail generation and file preview panes for media on connected devices.
+          </li>
+          <li>
+            <strong class="text-[var(--text)]">Multi-OEM Hardware &amp; Code Signing:</strong> Physical testing on Samsung, Pixel, microSD devices, native Intel Mac hardware, plus Apple Developer ID notarization once CI secrets are configured.
           </li>
         </ul>
       </div>

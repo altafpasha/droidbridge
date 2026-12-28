@@ -1,7 +1,9 @@
 ---
+import type { MarkdownHeading } from 'astro';
 import { getCollection } from 'astro:content';
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { DOC_SECTIONS_ORDER } from '../../data/site';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { DOC_SECTIONS_ORDER, SITE } from '../../data/site';
+import { LATEST_RELEASE } from '../../data/release';
 
 const allDocs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
 const grouped = DOC_SECTIONS_ORDER.map((section) => ({
@@ -9,50 +11,244 @@ const grouped = DOC_SECTIONS_ORDER.map((section) => ({
   docs: allDocs.filter((d) => d.data.section === section),
 })).filter((g) => g.docs.length > 0);
 
-const breadcrumbs = [
-  { name: 'Home', url: '/' },
-  { name: 'Docs', url: '/docs/' },
+const portalHeadings: MarkdownHeading[] = [
+  { depth: 2, slug: 'quick-start', text: 'Quick start' },
+  { depth: 2, slug: 'pre-requirements', text: 'Pre-requirements' },
+  { depth: 2, slug: 'setup', text: 'Setup' },
+  { depth: 2, slug: 'coming-soon', text: 'Coming Soon' },
+  { depth: 2, slug: 'all-guides', text: 'All guides' },
+];
+
+const setupTabs = [
+  {
+    id: 'dmg',
+    label: 'macOS DMG',
+    cmd: `shasum -a 256 -c SHA256SUMS --ignore-missing\n# Open DroidBridge-arm64.dmg and drag DroidBridge.app to /Applications`,
+  },
+  {
+    id: 'feed',
+    label: 'RustyFiles Feed',
+    cmd: `RF_ADDONS_MANIFEST="${SITE.customFeedUrl}" \\\n  open -n /Applications/rustyfiles.app`,
+  },
+  {
+    id: 'cargo',
+    label: 'Cargo Source',
+    cmd: `cargo test --workspace --locked\ncargo run -p droidbridge-window`,
+  },
 ];
 ---
 
-<BaseLayout
+<DocsLayout
   title="Documentation"
-  description="Complete DroidBridge documentation: installation, Android USB MTP connection, file transfers, Copy/Cut/Paste, RustyFiles integration, architecture, and security."
-  path="/docs/"
-  breadcrumbs={breadcrumbs}
+  description="Complete DroidBridge documentation: quick start, USB MTP setup, file transfers, Copy/Cut/Paste, RustyFiles integration, architecture, security, and upcoming Wi-Fi/ADB roadmap."
+  section="Get Started"
+  currentId="index"
+  headings={portalHeadings}
+  isDocsHome={true}
 >
-  <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-    <div class="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between border-b border-[var(--border)] pb-8">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">Documentation Portal</p>
-        <h1 class="mt-2 font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--text)]">
-          DroidBridge Documentation
-        </h1>
-        <p class="mt-3 max-w-2xl text-base text-[var(--text-secondary)]">
-          Guides, JSON-RPC architecture, security boundaries, and macOS build tooling built directly from the DroidBridge repository.
-        </p>
-      </div>
-      <button
-        type="button"
-        data-open-search
-        class="btn-secondary text-sm shrink-0"
-      >
-        Search documentation (⌘K)
-      </button>
+  <!-- Atmospheric Banner Hero (Luminar-inspired banner with warm copper-amber glow) -->
+  <div class="relative overflow-hidden rounded-[20px] border border-[var(--border-strong)] bg-[#0f0d0c] p-7 sm:p-9">
+    <!-- Decorative atmospheric copper light & flowing hairlines -->
+    <div
+      class="pointer-events-none absolute -right-12 -top-12 h-72 w-96 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(242,184,169,0.28),rgba(167,93,54,0.22)_45%,transparent_72%)] blur-2xl"
+      aria-hidden="true"
+    ></div>
+    <svg
+      class="pointer-events-none absolute inset-y-0 right-0 h-full w-1/2 opacity-25 text-[#F2B8A9]"
+      viewBox="0 0 400 220"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path d="M40 210C120 120 210 150 280 50C325 -15 375 30 410 10" stroke="currentColor" stroke-width="0.9" />
+      <path d="M70 220C155 135 235 165 305 70C350 10 385 50 420 35" stroke="currentColor" stroke-width="0.7" />
+      <path d="M110 220C185 150 265 175 330 95C370 45 400 75 430 65" stroke="currentColor" stroke-width="0.5" />
+    </svg>
+
+    <div class="relative max-w-xl">
+      <h1 class="font-[var(--font-display)] text-2xl sm:text-3xl font-semibold tracking-tight text-[#F4EEE9]">
+        Welcome to DroidBridge Docs
+      </h1>
+      <p class="mt-2.5 text-sm leading-relaxed text-[#A69D96]">
+        DroidBridge lets your Mac browse, stream, and manage Android phone storage cleanly over USB MTP — standalone or integrated with RustyFiles.
+      </p>
+    </div>
+  </div>
+
+  <!-- Quick Start -->
+  <section aria-labelledby="quick-start" class="mt-10 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div class="max-w-xl">
+      <h2 id="quick-start" class="scroll-mt-24 font-[var(--font-display)] text-xl font-semibold tracking-tight text-[var(--text)]">
+        Quick start
+      </h2>
+      <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+        Connect an unlocked Android phone via a data-capable USB cable in <strong class="text-[var(--text)]">File Transfer / Android Auto (MTP)</strong> mode and manage files natively from your Mac in seconds.
+      </p>
     </div>
 
-    <div class="mt-12 space-y-12">
+    <a
+      href="/docs/getting-started/"
+      class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-medium text-[var(--text)] hover:border-[var(--accent-border)] transition-colors no-underline"
+    >
+      <span>Getting Started Guide</span>
+      <span class="text-[var(--accent)]" aria-hidden="true">↗</span>
+    </a>
+  </section>
+
+  <!-- Pre-requirements -->
+  <section aria-labelledby="pre-requirements" class="mt-9 border-t border-[var(--divider)] pt-8">
+    <h2 id="pre-requirements" class="scroll-mt-24 font-[var(--font-display)] text-xl font-semibold tracking-tight text-[var(--text)]">
+      Pre-requirements
+    </h2>
+    <ul class="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
+      <li class="flex items-center gap-3">
+        <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--accent-border)] text-[9px] text-[var(--accent)]" aria-hidden="true">●</span>
+        <span>macOS 13.0 Ventura or newer (<code class="font-mono text-xs text-[var(--accent-text)]">arm64</code> hardware-verified; <code class="font-mono text-xs">x86_64</code> CI cross-compiled)</span>
+      </li>
+      <li class="flex items-center gap-3">
+        <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--accent-border)] text-[9px] text-[var(--accent)]" aria-hidden="true">●</span>
+        <span>Android device unlocked with USB mode switched to <strong class="text-[var(--text)]">File Transfer / Android Auto (MTP)</strong></span>
+      </li>
+      <li class="flex items-center gap-3">
+        <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--accent-border)] text-[9px] text-[var(--accent)]" aria-hidden="true">●</span>
+        <span>Quit exclusive USB competitors (Apple Photos, Image Capture, Android File Transfer, MacDroid)</span>
+      </li>
+      <li class="flex items-center gap-3">
+        <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--accent-border)] text-[9px] text-[var(--accent)]" aria-hidden="true">●</span>
+        <span>Optional: Rust <code class="font-mono text-xs">&gt;= 1.90</code> and Xcode CLI Tools if building from source</span>
+      </li>
+    </ul>
+
+    <p class="mt-5 text-sm leading-relaxed text-[var(--text-secondary)]">
+      DroidBridge exposes local JSON-RPC 2.0 endpoints over loopback{' '}
+      <code class="rounded border border-[var(--border)] bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-[var(--text)]">POST</code>{' '}
+      <code class="rounded border border-[var(--border)] bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-[var(--accent-text)]">127.0.0.1:&lt;port&gt;/jsonrpc</code>{' '}
+      using token authentication from <code class="font-mono text-xs">rpc.json</code>. See the{' '}
+      <a href="/docs/architecture/" class="text-[var(--accent-text)] underline">Architecture &amp; JSON-RPC</a> guide for method schemas.
+    </p>
+  </section>
+
+  <!-- Setup Interactive Code Box (matching Luminar NPM | Python | cURL tabbed bar) -->
+  <section aria-labelledby="setup" class="mt-9 border-t border-[var(--divider)] pt-8">
+    <h2 id="setup" class="scroll-mt-24 font-[var(--font-display)] text-xl font-semibold tracking-tight text-[var(--text)]">
+      Setup
+    </h2>
+    <p class="mt-1.5 text-xs text-[var(--text-secondary)]">Step 1: Choose your installation method (v{LATEST_RELEASE.version})</p>
+
+    <div class="mt-4 overflow-hidden rounded-2xl border border-[var(--border)] bg-[#0c0b0a]">
+      <div class="flex items-center justify-between border-b border-[var(--divider)] px-4 py-2">
+        <div role="tablist" aria-label="Install method" class="flex items-center gap-1">
+          {setupTabs.map((tab, idx) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={idx === 0 ? 'true' : 'false'}
+              data-setup-tab={tab.id}
+              data-setup-cmd={tab.cmd}
+              class:list={[
+                'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+                idx === 0
+                  ? 'bg-white/10 text-[#F4EEE9]'
+                  : 'text-[#A69D96] hover:text-[#F4EEE9]',
+              ]}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          id="copy-setup-cmd"
+          class="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-mono text-[#A69D96] hover:border-[var(--accent-border)] hover:text-[#F4EEE9] transition-colors"
+        >
+          Copy
+        </button>
+      </div>
+      <pre id="setup-cmd-view" class="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[#F2B8A9]"><code>{setupTabs[0].cmd}</code></pre>
+    </div>
+  </section>
+
+  <!-- Coming Soon Section (Wi-Fi Connect, ADB, Previews, Signed Builds) -->
+  <section aria-labelledby="coming-soon" class="mt-10 border-t border-[var(--divider)] pt-8">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="coming-soon" class="scroll-mt-24 font-[var(--font-display)] text-xl font-semibold tracking-tight text-[var(--text)]">
+        Coming Soon
+      </h2>
+      <span class="rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--accent-text)]">
+        Planned · USB MTP ships today
+      </span>
+    </div>
+    <p class="mt-2 text-sm text-[var(--text-secondary)]">
+      Planned capabilities on the roadmap after multi-OEM USB MTP hardening. None of the items below are shipped in <code class="font-mono text-xs">v{LATEST_RELEASE.version}</code> yet.
+    </p>
+
+    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span class="text-[var(--accent-text)]">TRANSPORT</span>
+          <span class="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Coming Soon</span>
+        </div>
+        <h3 class="mt-2.5 text-sm font-semibold text-[var(--text)]">Wi-Fi Wireless Connect</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Cable-free local network pairing and file transfers over LAN once USB MTP reliability is verified across manufacturers.
+        </p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span class="text-[var(--accent-text)]">PROTOCOL</span>
+          <span class="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Coming Soon</span>
+        </div>
+        <h3 class="mt-2.5 text-sm font-semibold text-[var(--text)]">ADB File Bridge</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Optional ADB device mode alongside user-space MTP for developers and devices where MTP exposes limited paths.
+        </p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span class="text-[var(--accent-text)]">UI</span>
+          <span class="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Coming Soon</span>
+        </div>
+        <h3 class="mt-2.5 text-sm font-semibold text-[var(--text)]">Inline Previews &amp; Thumbnails</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Media thumbnail previews and QuickLook inspection directly inside the file browser.
+        </p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span class="text-[var(--accent-text)]">RELEASE</span>
+          <span class="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Planned</span>
+        </div>
+        <h3 class="mt-2.5 text-sm font-semibold text-[var(--text)]">Apple Notarization &amp; Multi-OEM Matrix</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Developer ID signing + Apple notarization tickets, Samsung/Pixel/microSD validation, and Intel Mac hardware runs.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Complete Documentation Guides Index -->
+  <section aria-labelledby="all-guides" class="mt-10 border-t border-[var(--divider)] pt-8">
+    <h2 id="all-guides" class="scroll-mt-24 font-[var(--font-display)] text-xl font-semibold tracking-tight text-[var(--text)]">
+      All guides
+    </h2>
+
+    <div class="mt-5 space-y-7">
       {grouped.map((group) => (
         <div>
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+          <h3 class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
             {group.section}
-          </h2>
-          <div class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          </h3>
+          <div class="mt-3 grid gap-4 sm:grid-cols-2">
             {group.docs.map((doc) => (
-              <a href={`/docs/${doc.id}/`} class="card-surface rounded-2xl p-6 no-underline block">
-                <h3 class="text-base font-semibold text-[var(--text)]">{doc.data.title}</h3>
-                <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{doc.data.description}</p>
-                <span class="mt-4 inline-block text-xs font-medium text-[var(--accent-text)]">Read guide →</span>
+              <a href={`/docs/${doc.id}/`} class="glass-card rounded-2xl p-5 no-underline block">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-[var(--text)]">{doc.data.title}</span>
+                  <span class="text-xs text-[var(--accent)]" aria-hidden="true">→</span>
+                </div>
+                <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">{doc.data.description}</p>
               </a>
             ))}
           </div>
@@ -60,4 +256,35 @@ const breadcrumbs = [
       ))}
     </div>
   </section>
-</BaseLayout>
+</DocsLayout>
+
+<script is:inline>
+  (() => {
+    const tabs = Array.from(document.querySelectorAll('[data-setup-tab]'));
+    const codeEl = document.querySelector('#setup-cmd-view code');
+    const copyBtn = document.getElementById('copy-setup-cmd');
+    let activeCmd = tabs[0]?.getAttribute('data-setup-cmd') || '';
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeCmd = tab.getAttribute('data-setup-cmd') || '';
+        if (codeEl) codeEl.textContent = activeCmd;
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.setAttribute('aria-selected', String(on));
+          t.classList.toggle('bg-white/10', on);
+          t.classList.toggle('text-[#F4EEE9]', on);
+          t.classList.toggle('text-[#A69D96]', !on);
+        });
+      });
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(activeCmd);
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => (copyBtn.textContent = 'Copy'), 1500);
+      } catch (_) {}
+    });
+  })();
+</script>

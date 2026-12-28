@@ -60,7 +60,7 @@ export const STATIC_PAGE_SEARCH_ITEMS: StaticSearchExtra[] = [
     url: '/features/',
     section: 'Product',
     content:
-      'db-mtp-engine, internal shared storage, SD card when exposed, Copy, Cut, Paste, Rename, Delete, recursive folder transfer, conflict handling, transfer cancellation, ad-hoc signing.',
+      'db-mtp-engine, internal shared storage, SD card when exposed, Copy, Cut, Paste, Rename, Delete, recursive folder transfer, conflict handling, transfer cancellation, ad-hoc signing, coming soon Wi-Fi connect wireless ADB roadmap.',
   },
   {
     title: 'Download DroidBridge v0.1.1 for macOS',

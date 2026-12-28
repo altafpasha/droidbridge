@@ -312,6 +312,69 @@ const techStrip = [
         </div>
       ))}
     </div>
+
+    <!-- Coming Soon Strip (Transparent Future Roadmap) -->
+    <div id="coming-soon" class="mt-12 rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 backdrop-blur-xl">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--divider)] pb-5">
+        <div>
+          <span class="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3 py-0.5 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--accent-text)]">
+            Coming Soon · Planned Roadmap
+          </span>
+          <h3 class="mt-2.5 text-lg font-semibold text-[var(--text)]">
+            Next after USB MTP hardening
+          </h3>
+        </div>
+        <p class="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+          Current v{LATEST_RELEASE.version} ships strictly with USB MTP. Upcoming transports unlock only after multi-OEM USB stability is verified.
+        </p>
+      </div>
+
+      <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+        <div class="rounded-2xl border border-[var(--border)] bg-black/25 p-4">
+          <div class="flex items-center justify-between text-[11px] font-mono text-[var(--accent-text)]">
+            <span>WIRELESS</span>
+            <span class="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">Coming Soon</span>
+          </div>
+          <p class="mt-2.5 font-semibold text-sm text-[var(--text)]">Wi-Fi Connect</p>
+          <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+            Cable-free local network pairing and file transfers over LAN once USB MTP stability is complete.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-[var(--border)] bg-black/25 p-4">
+          <div class="flex items-center justify-between text-[11px] font-mono text-[var(--accent-text)]">
+            <span>ADB</span>
+            <span class="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">Coming Soon</span>
+          </div>
+          <p class="mt-2.5 font-semibold text-sm text-[var(--text)]">ADB File Bridge</p>
+          <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+            Optional ADB transport &amp; device explorer mode alongside user-space USB MTP for developer workflows.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-[var(--border)] bg-black/25 p-4">
+          <div class="flex items-center justify-between text-[11px] font-mono text-[var(--accent-text)]">
+            <span>MEDIA</span>
+            <span class="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">Coming Soon</span>
+          </div>
+          <p class="mt-2.5 font-semibold text-sm text-[var(--text)]">Inline Previews</p>
+          <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+            Thumbnail rendering and QuickLook-style media previews for folders on connected phones.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-[var(--border)] bg-black/25 p-4">
+          <div class="flex items-center justify-between text-[11px] font-mono text-[var(--accent-text)]">
+            <span>DISTRIBUTION</span>
+            <span class="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">Planned</span>
+          </div>
+          <p class="mt-2.5 font-semibold text-sm text-[var(--text)]">Notarized &amp; Multi-OEM</p>
+          <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+            Apple Developer ID notarization, Samsung/Pixel/microSD hardware matrix, and native Intel runtime tests.
+          </p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- 6. Architecture Section -->

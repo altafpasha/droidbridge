@@ -10,9 +10,10 @@ interface Props {
   section: string;
   currentId: string;
   headings: MarkdownHeading[];
+  isDocsHome?: boolean;
 }
 
-const { title, description, section, currentId, headings } = Astro.props;
+const { title, description, section, currentId, headings, isDocsHome = false } = Astro.props;
 
 const allDocs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
 
@@ -22,30 +23,89 @@ const grouped = DOC_SECTIONS_ORDER.map((sec) => ({
 })).filter((g) => g.items.length > 0);
 
 const currentIdx = allDocs.findIndex((d) => d.id === currentId);
-const prevDoc = currentIdx > 0 ? allDocs[currentIdx - 1] : null;
-const nextDoc = currentIdx >= 0 && currentIdx < allDocs.length - 1 ? allDocs[currentIdx + 1] : null;
+const prevDoc = !isDocsHome && currentIdx > 0 ? allDocs[currentIdx - 1] : null;
+const nextDoc = !isDocsHome && currentIdx >= 0 && currentIdx < allDocs.length - 1 ? allDocs[currentIdx + 1] : null;
 
 const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
-const docPath = `/docs/${currentId}/`;
-const breadcrumbs = [
-  { name: 'Home', url: '/' },
-  { name: 'Docs', url: '/docs/' },
-  { name: title, url: docPath },
+const docPath = isDocsHome ? '/docs/' : `/docs/${currentId}/`;
+const breadcrumbs = isDocsHome
+  ? [
+      { name: 'Home', url: '/' },
+      { name: 'Docs', url: '/docs/' },
+    ]
+  : [
+      { name: 'Home', url: '/' },
+      { name: 'Docs', url: '/docs/' },
+      { name: title, url: docPath },
+    ];
+
+const subNavLinks = [
+  { label: 'Guides', href: '/docs/', active: isDocsHome || currentId === 'getting-started' || currentId === 'installation' || currentId === 'user-guide' },
+  { label: 'Transfers & Storage', href: '/docs/file-transfers/', active: currentId === 'file-transfers' },
+  { label: 'RustyFiles', href: '/docs/rustyfiles-integration/', active: currentId === 'rustyfiles-integration' },
+  { label: 'API & Architecture', href: '/docs/architecture/', active: currentId === 'architecture' || currentId === 'security' },
+  { label: 'Troubleshooting', href: '/docs/troubleshooting/', active: currentId === 'troubleshooting' || currentId === 'development' },
+  { label: 'Coming Soon', href: '/docs/#coming-soon', active: false },
 ];
 ---
 
-<BaseLayout title={title} description={description} path={docPath} type="article" breadcrumbs={breadcrumbs}>
+<BaseLayout
+  title={title}
+  description={description}
+  path={docPath}
+  type={isDocsHome ? 'website' : 'article'}
+  breadcrumbs={breadcrumbs}
+>
+  <!-- Secondary Docs Sub-Bar (Luminar-inspired sub-header + inline Search trigger) -->
+  <div class="border-y border-[var(--divider)] bg-[var(--bg-subtle)]/80 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+      <nav aria-label="Documentation sections bar" class="flex items-center gap-5 overflow-x-auto no-scrollbar">
+        {subNavLinks.map((tab) => (
+          <a
+            href={tab.href}
+            class:list={[
+              'whitespace-nowrap text-xs font-medium transition-colors',
+              tab.active
+                ? 'text-[var(--accent-text)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text)]',
+            ]}
+          >
+            {tab.label}
+          </a>
+        ))}
+      </nav>
+
+      <button
+        type="button"
+        data-open-search
+        aria-label="Search documentation"
+        class="hidden sm:inline-flex w-52 md:w-64 items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:border-[var(--accent-border)] hover:text-[var(--text-secondary)] transition-colors"
+      >
+        <span class="inline-flex items-center gap-2">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span>Search</span>
+        </span>
+        <kbd class="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+          ⌘K
+        </kbd>
+      </button>
+    </div>
+  </div>
+
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <!-- Mobile Docs Sidebar Trigger -->
-    <div class="flex items-center justify-between border-b border-[var(--border)] py-3 lg:hidden">
+    <div class="flex items-center justify-between border-b border-[var(--divider)] py-3 lg:hidden">
       <button
         type="button"
         id="docs-mobile-btn"
         aria-expanded="false"
         aria-controls="docs-sidebar-nav"
-        class="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)]"
+        class="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)]"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M3 12h18M3 6h18M3 18h18" />
         </svg>
         <span>Docs Menu · {section}</span>
@@ -53,52 +113,58 @@ const breadcrumbs = [
       <button
         type="button"
         data-open-search
-        class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
       >
-        Search
+        Search ⌘K
       </button>
     </div>
 
-    <div class="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_220px] lg:gap-10">
+    <div class="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_224px] lg:gap-10">
       <!-- Left Sidebar -->
       <aside
         id="docs-sidebar-nav"
         aria-label="Documentation sections"
-        class="hidden lg:block border-b lg:border-b-0 lg:border-r border-[var(--border)] py-6 lg:py-10 lg:pr-6"
+        class="hidden lg:block py-6 lg:py-8 lg:pr-4 border-b lg:border-b-0 border-[var(--divider)]"
       >
         <div class="lg:sticky lg:top-24 space-y-6">
-          <button
-            type="button"
-            data-open-search
-            class="hidden lg:flex w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-border)] transition-colors"
-          >
-            <span>Quick search…</span>
-            <kbd class="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
-              ⌘K
-            </kbd>
-          </button>
+          <div>
+            <a
+              href="/docs/"
+              aria-current={isDocsHome ? 'page' : undefined}
+              class:list={[
+                'flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors',
+                isDocsHome
+                  ? 'bg-[var(--surface-hover)] border border-[var(--border-strong)] text-[var(--text)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
+              ]}
+            >
+              <span>Overview</span>
+              <span class="text-[var(--text-muted)]" aria-hidden="true">›</span>
+            </a>
+          </div>
 
           {grouped.map((group) => (
             <div>
-              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-2.5">
+              <h2 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)] px-3">
                 {group.section}
               </h2>
               <ul class="mt-2 space-y-0.5">
                 {group.items.map((item) => {
-                  const active = item.id === currentId;
+                  const active = !isDocsHome && item.id === currentId;
                   return (
                     <li>
                       <a
                         href={`/docs/${item.id}/`}
                         aria-current={active ? 'page' : undefined}
                         class:list={[
-                          'block rounded-lg px-2.5 py-1.5 text-sm transition-colors',
+                          'flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] transition-colors',
                           active
-                            ? 'bg-[var(--accent-bg)] text-[var(--accent-text)] font-medium border border-[var(--accent-border)]'
+                            ? 'bg-[var(--surface-hover)] border border-[var(--border-strong)] text-[var(--text)] font-medium'
                             : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
                         ]}
                       >
-                        {item.data.title}
+                        <span class="truncate">{item.data.title}</span>
+                        <span class="text-[var(--text-muted)] text-xs" aria-hidden="true">›</span>
                       </a>
                     </li>
                   );
@@ -106,81 +172,141 @@ const breadcrumbs = [
               </ul>
             </div>
           ))}
+
+          <div>
+            <h2 class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)] px-3">
+              Roadmap
+            </h2>
+            <ul class="mt-2 space-y-0.5">
+              <li>
+                <a
+                  href="/docs/#coming-soon"
+                  class="flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)] transition-colors"
+                >
+                  <span>Wi-Fi &amp; ADB</span>
+                  <span class="rounded border border-[var(--accent-border)] bg-[var(--accent-bg)] px-1.5 py-0.5 text-[9px] font-mono uppercase text-[var(--accent-text)]">
+                    Soon
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/features/#coming-soon"
+                  class="flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)] transition-colors"
+                >
+                  <span>Feature Matrix</span>
+                  <span class="text-[var(--text-muted)] text-xs" aria-hidden="true">›</span>
+                </a>
+              </li>
+            </ul>
+          </div>
         </div>
       </aside>
 
-      <!-- Main Article -->
-      <article class="min-w-0 py-8 lg:py-10">
-        <!-- Breadcrumbs -->
-        <nav aria-label="Breadcrumb" class="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
-          <a href="/" class="hover:text-[var(--text)]">Home</a>
-          <span aria-hidden="true">/</span>
-          <a href="/docs/" class="hover:text-[var(--text)]">Docs</a>
-          <span aria-hidden="true">/</span>
-          <span>{section}</span>
-          <span aria-hidden="true">/</span>
-          <span class="text-[var(--text-secondary)]">{title}</span>
-        </nav>
+      <!-- Main Reading / Docs Portal Column -->
+      <article class="min-w-0 py-6 lg:py-8">
+        {!isDocsHome && (
+          <>
+            <nav aria-label="Breadcrumb" class="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <a href="/" class="hover:text-[var(--text)]">Home</a>
+              <span aria-hidden="true">/</span>
+              <a href="/docs/" class="hover:text-[var(--text)]">Docs</a>
+              <span aria-hidden="true">/</span>
+              <span>{section}</span>
+              <span aria-hidden="true">/</span>
+              <span class="text-[var(--text-secondary)]">{title}</span>
+            </nav>
 
-        <header class="mb-8 border-b border-[var(--border)] pb-6">
-          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">{section}</p>
-          <h1 class="mt-2 font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text)]">
-            {title}
-          </h1>
-          <p class="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">{description}</p>
-        </header>
+            <header class="mb-8 border-b border-[var(--divider)] pb-6">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">{section}</p>
+              <h1 class="mt-2 font-[var(--font-display)] text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text)]">
+                {title}
+              </h1>
+              <p class="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">{description}</p>
+            </header>
+          </>
+        )}
 
-        <div class="prose-db">
+        <div class={isDocsHome ? '' : 'prose-db'} data-docs-body>
           <slot />
         </div>
 
-        <!-- Prev / Next -->
-        <nav aria-label="Article pagination" class="mt-12 grid grid-cols-1 gap-4 border-t border-[var(--border)] pt-8 sm:grid-cols-2">
-          {prevDoc ? (
-            <a
-              href={`/docs/${prevDoc.id}/`}
-              class="card-surface rounded-xl p-4 no-underline block"
-            >
-              <span class="text-xs text-[var(--text-muted)]">← Previous</span>
-              <div class="mt-1 text-sm font-semibold text-[var(--text)]">{prevDoc.data.title}</div>
-            </a>
-          ) : (
-            <div />
-          )}
-          {nextDoc && (
-            <a
-              href={`/docs/${nextDoc.id}/`}
-              class="card-surface rounded-xl p-4 text-right no-underline block"
-            >
-              <span class="text-xs text-[var(--text-muted)]">Next →</span>
-              <div class="mt-1 text-sm font-semibold text-[var(--text)]">{nextDoc.data.title}</div>
-            </a>
-          )}
-        </nav>
+        {(prevDoc || nextDoc) && (
+          <nav aria-label="Article pagination" class="mt-12 grid grid-cols-1 gap-4 border-t border-[var(--divider)] pt-8 sm:grid-cols-2">
+            {prevDoc ? (
+              <a href={`/docs/${prevDoc.id}/`} class="glass-card rounded-2xl p-4 no-underline block">
+                <span class="text-xs text-[var(--text-muted)]">← Previous</span>
+                <div class="mt-1 text-sm font-semibold text-[var(--text)]">{prevDoc.data.title}</div>
+              </a>
+            ) : (
+              <div />
+            )}
+            {nextDoc && (
+              <a href={`/docs/${nextDoc.id}/`} class="glass-card rounded-2xl p-4 text-right no-underline block">
+                <span class="text-xs text-[var(--text-muted)]">Next →</span>
+                <div class="mt-1 text-sm font-semibold text-[var(--text)]">{nextDoc.data.title}</div>
+              </a>
+            )}
+          </nav>
+        )}
       </article>
 
       <!-- Right Table of Contents -->
-      <aside class="hidden xl:block py-10" aria-label="Table of contents">
-        <div class="sticky top-24">
+      <aside class="hidden xl:block py-8" aria-label="Table of contents">
+        <div class="sticky top-24 space-y-6">
           {tocHeadings.length > 0 && (
-            <>
-              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                On this page
+            <div>
+              <h2 class="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                <svg class="h-3.5 w-3.5 text-[var(--text-muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <line x1="3" x2="21" y1="6" y2="6" />
+                  <line x1="3" x2="15" y1="12" y2="12" />
+                  <line x1="3" x2="18" y1="18" y2="18" />
+                </svg>
+                <span>On this page</span>
               </h2>
-              <ul class="mt-3 space-y-1.5 border-l border-[var(--border)] pl-3 text-xs">
-                {tocHeadings.map((h) => (
+              <ul id="docs-toc-list" class="mt-3 space-y-1.5 text-xs">
+                {tocHeadings.map((h, idx) => (
                   <li class={h.depth === 3 ? 'pl-3' : ''}>
                     <a
                       href={`#${h.slug}`}
-                      class="block py-0.5 text-[var(--text-secondary)] hover:text-[var(--accent-text)] transition-colors"
+                      data-toc-link={h.slug}
+                      class:list={[
+                        'block py-0.5 transition-colors',
+                        idx === 0
+                          ? 'text-[var(--accent)] font-medium'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text)]',
+                      ]}
                     >
                       {h.text}
                     </a>
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
+
+          <!-- Subtle Quick Search / Support Floating Card (Luminar bottom-right visual anchor) -->
+          <button
+            type="button"
+            data-open-search
+            class="w-full floating-chip flex items-center justify-between rounded-2xl p-3 text-left transition-transform hover:-translate-y-0.5"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-white/[0.04] text-[var(--accent-text)]">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+              </span>
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-[var(--text)] truncate">Search DroidBridge Docs</p>
+                <p class="text-[10px] text-[var(--text-muted)] truncate">Instant index · Press ⌘K</p>
+              </div>
+            </div>
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F2B8A9] to-[#A75D36] text-[11px] font-bold text-[#140e0a]">
+              →
+            </span>
+          </button>
         </div>
       </aside>
     </div>
@@ -195,5 +321,56 @@ const breadcrumbs = [
       const open = !aside?.classList.toggle('hidden');
       btn.setAttribute('aria-expanded', String(open));
     });
+
+    // Inject Copy button into static MDX <pre> blocks
+    document.querySelectorAll('[data-docs-body] pre').forEach((pre) => {
+      if (pre.parentElement?.classList.contains('docs-code-wrap')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'docs-code-wrap relative group';
+      pre.parentNode?.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = 'Copy';
+      copyBtn.setAttribute('aria-label', 'Copy code snippet');
+      copyBtn.className =
+        'absolute right-3 top-3 rounded-lg border border-white/10 bg-black/50 px-2 py-1 text-[10px] font-mono text-[#a69d96] opacity-80 hover:border-[#f2b8a9]/40 hover:text-[#f4eee9] transition';
+      copyBtn.addEventListener('click', async () => {
+        const text = pre.textContent || '';
+        try {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = 'Copied';
+          setTimeout(() => (copyBtn.textContent = 'Copy'), 1500);
+        } catch (_) {}
+      });
+      wrap.appendChild(copyBtn);
+    });
+
+    // Active TOC scroll-spy highlighting in warm peach/amber
+    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+    if (tocLinks.length > 0 && 'IntersectionObserver' in window) {
+      const headings = tocLinks
+        .map((a) => document.getElementById(a.getAttribute('data-toc-link') || ''))
+        .filter(Boolean);
+
+      function setActive(id) {
+        tocLinks.forEach((a) => {
+          const match = a.getAttribute('data-toc-link') === id;
+          a.classList.toggle('text-[var(--accent)]', match);
+          a.classList.toggle('font-medium', match);
+          a.classList.toggle('text-[var(--text-muted)]', !match);
+        });
+      }
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting);
+          if (visible.length > 0) setActive(visible[0].target.id);
+        },
+        { rootMargin: '-96px 0px -65% 0px', threshold: 0.1 }
+      );
+      headings.forEach((h) => observer.observe(h));
+    }
   })();
 </script>
