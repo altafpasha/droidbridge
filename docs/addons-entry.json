@@ -1,0 +1,29 @@
+{
+  "addons": [
+    {
+      "id": "droidbridge",
+      "name": "DroidBridge",
+      "version": "0.1.0",
+      "license": "MIT",
+      "by": "rustyfiles",
+      "source": "https://github.com/gelenmedya/droidbridge",
+      "summary": "Manage Android phone files directly from your Mac.",
+      "description": "Browse Android storage and transfer files over USB using MTP.",
+      "usage": "Connect your Android phone over USB in File Transfer (MTP) mode. Connected devices appear in the sidebar and open directly inside RustyFiles or in the standalone DroidBridge window.",
+      "icon": "https://raw.githubusercontent.com/gelenmedya/droidbridge/main/assets/droidbridge-256.png",
+      "files": {
+        "macos-arm64": {
+          "url": "https://github.com/gelenmedya/droidbridge/releases/download/v0.1.0/droidbridge-0.1.0-macos-arm64.zip",
+          "sha256": "a93f93d9ffb3d921b8a1b4c10385739f33beea2b4a11be3fec14d97dceefa229",
+          "size": 7847972
+        },
+        "macos-x64": {
+          "url": "https://github.com/gelenmedya/droidbridge/releases/download/v0.1.0/droidbridge-0.1.0-macos-x64.zip",
+          "sha256": "ab9dda284f07cd5390f8040e40450d217f114a3d8d18e477fe0782d0a3ed1683",
+          "size": 8551733
+        }
+      },
+      "_note": "Checksums and sizes above were computed by scripts/package-macos.sh on local release artifacts. Publish tag v0.1.0 on gelenmedya/droidbridge (and recompute hashes from the uploaded GitHub release assets if CI/signing modifies them) before opening a PR to gelenmedya/rustyfiles addons.json."
+    }
+  ]
+}

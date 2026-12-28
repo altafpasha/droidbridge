@@ -1,0 +1,25 @@
+[package]
+name = "db-mtp-engine"
+description = "DroidBridge USB MTP engine over mtp-rs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+virtual-device = ["mtp-rs/virtual-device"]
+
+[dependencies]
+mtp-rs.workspace = true
+serde.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+bytes.workspace = true
+futures.workspace = true
+
+[dev-dependencies]
+mtp-rs = { workspace = true, features = ["virtual-device"] }
+tempfile = "3"
+sha2 = "0.10"

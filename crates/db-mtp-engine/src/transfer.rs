@@ -1,0 +1,165 @@
+use std::collections::VecDeque;
+
+use crate::error::{EngineError, ErrorClass};
+use crate::types::{TransferDirection, TransferRecord, TransferState};
+
+const SPEED_WINDOW_SECS: f64 = 4.0;
+const MIN_SPAN_SECS: f64 = 0.25;
+
+#[derive(Debug, Default)]
+pub struct SpeedTracker {
+    samples: VecDeque<(f64, u64)>,
+}
+
+impl SpeedTracker {
+    pub fn push(&mut self, now_secs: f64, bytes: u64) {
+        if let Some(&(last_t, last_b)) = self.samples.back() {
+            if now_secs < last_t {
+                return;
+            }
+            if bytes < last_b {
+                self.samples.clear();
+            }
+        }
+        self.samples.push_back((now_secs, bytes));
+        let cutoff = now_secs - SPEED_WINDOW_SECS;
+        while self.samples.len() >= 2 && self.samples[1].0 <= cutoff {
+            self.samples.pop_front();
+        }
+    }
+
+    pub fn speed_bps(&self, now_secs: f64) -> u64 {
+        let Some(&(first_t, first_b)) = self.samples.front() else {
+            return 0;
+        };
+        let Some(&(last_t, last_b)) = self.samples.back() else {
+            return 0;
+        };
+        let span = (now_secs.max(last_t) - first_t).max(0.0);
+        if span < MIN_SPAN_SECS || last_b <= first_b {
+            return 0;
+        }
+        ((last_b - first_b) as f64 / span).round().max(0.0) as u64
+    }
+
+    pub fn eta_seconds(&self, now_secs: f64, remaining_bytes: u64) -> Option<u64> {
+        if remaining_bytes == 0 {
+            return Some(0);
+        }
+        let speed = self.speed_bps(now_secs);
+        if speed == 0 {
+            return None;
+        }
+        Some(remaining_bytes.div_ceil(speed))
+    }
+}
+
+pub struct TransferMachine {
+    record: TransferRecord,
+}
+
+impl TransferMachine {
+    pub fn new(
+        id: String,
+        device_id: String,
+        direction: TransferDirection,
+        local_path: String,
+        remote_path: String,
+        filename: String,
+        now_ms: i64,
+    ) -> Self {
+        Self {
+            record: TransferRecord {
+                id,
+                device_id,
+                direction,
+                local_path,
+                remote_path,
+                filename,
+                bytes_transferred: 0,
+                total_bytes: None,
+                speed_bps: 0,
+                eta_seconds: None,
+                state: TransferState::Queued,
+                error: None,
+                created_unix_ms: now_ms,
+                finished_unix_ms: None,
+            },
+        }
+    }
+
+    pub fn record(&self) -> &TransferRecord {
+        &self.record
+    }
+
+    pub fn start(&mut self, total_bytes: Option<u64>) -> Result<(), EngineError> {
+        if self.record.state != TransferState::Queued {
+            return Err(EngineError::new(
+                ErrorClass::Protocol,
+                "Only queued transfers can start.",
+            ));
+        }
+        self.record.state = TransferState::Running;
+        self.record.total_bytes = total_bytes;
+        Ok(())
+    }
+
+    pub fn update_progress(&mut self, bytes: u64, speed_bps: u64, eta_seconds: Option<u64>) {
+        if self.record.state != TransferState::Running {
+            return;
+        }
+        self.record.bytes_transferred = bytes;
+        self.record.speed_bps = speed_bps;
+        self.record.eta_seconds = eta_seconds;
+    }
+
+    pub fn complete(&mut self, now_ms: i64) -> Result<(), EngineError> {
+        if self.record.state != TransferState::Running {
+            return Err(EngineError::new(
+                ErrorClass::Protocol,
+                "Only running transfers can complete.",
+            ));
+        }
+        if let Some(total) = self.record.total_bytes {
+            self.record.bytes_transferred = total;
+        }
+        self.record.state = TransferState::Completed;
+        self.record.speed_bps = 0;
+        self.record.eta_seconds = Some(0);
+        self.record.finished_unix_ms = Some(now_ms);
+        Ok(())
+    }
+
+    pub fn fail(&mut self, now_ms: i64, message: String) -> Result<(), EngineError> {
+        if !matches!(self.record.state, TransferState::Queued | TransferState::Running) {
+            return Err(EngineError::new(
+                ErrorClass::Protocol,
+                "Transfer is already in a terminal state.",
+            ));
+        }
+        self.record.state = TransferState::Failed;
+        self.record.error = Some(message);
+        self.record.speed_bps = 0;
+        self.record.eta_seconds = None;
+        self.record.finished_unix_ms = Some(now_ms);
+        Ok(())
+    }
+
+    pub fn cancel(&mut self, now_ms: i64) -> Result<(), EngineError> {
+        if !matches!(self.record.state, TransferState::Queued | TransferState::Running) {
+            return Err(EngineError::new(
+                ErrorClass::Protocol,
+                "Transfer is already in a terminal state.",
+            ));
+        }
+        self.record.state = TransferState::Cancelled;
+        self.record.speed_bps = 0;
+        self.record.eta_seconds = None;
+        self.record.finished_unix_ms = Some(now_ms);
+        Ok(())
+    }
+
+    pub fn state(&self) -> TransferState {
+        self.record.state
+    }
+}
