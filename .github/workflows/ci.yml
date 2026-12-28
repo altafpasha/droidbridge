@@ -6,10 +6,30 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
-    name: Format, Lint, Tests & Docs
-    runs-on: macos-latest
+  docs-and-fmt:
+    name: Format, Docs & Manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rustfmt)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+      - name: Validate SVG assets, Markdown links & add-on manifest
+        run: |
+          python3 scripts/check-docs.py
+          python3 scripts/verify-addons-entry.py docs/addons-entry.json
+
+  macos:
+    name: macOS Clippy, Tests & Packaging
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Rust toolchain
@@ -19,10 +39,7 @@ jobs:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: ci-macos
-
-      - name: Verify formatting
-        run: cargo fmt --all -- --check
+          shared-key: ci-macos-intel
 
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -30,16 +47,13 @@ jobs:
       - name: Run workspace tests
         run: cargo test --workspace --locked
 
-      - name: Verify Intel cross-compilation check
-        run: cargo check --release --locked --target x86_64-apple-darwin -p droidbridge -p droidbridge-window
+      - name: Verify Apple Silicon cross-compilation check
+        run: cargo check --release --locked --target aarch64-apple-darwin -p droidbridge -p droidbridge-window
 
-      - name: Validate SVG assets, Markdown links & add-on manifest
-        run: |
-          python3 scripts/check-docs.py
-          python3 scripts/verify-addons-entry.py docs/addons-entry.json
-
-      - name: Smoke-test macOS bundle packaging (arm64)
+      - name: Smoke-test macOS bundle packaging (arm64 & x64)
         run: |
           chmod +x scripts/package-macos.sh
           ./scripts/package-macos.sh aarch64-apple-darwin macos-arm64 dist
+          ./scripts/package-macos.sh x86_64-apple-darwin macos-x64 dist
           codesign --verify --strict --deep dist/stage-macos-arm64/DroidBridge.app
+          codesign --verify --strict --deep dist/stage-macos-x64/DroidBridge.app
