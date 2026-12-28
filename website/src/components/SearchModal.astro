@@ -1,0 +1,134 @@
+<div
+  id="search-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="search-modal-title"
+  class="fixed inset-0 z-50 hidden items-start justify-center bg-black/70 px-4 pt-16 sm:pt-24 backdrop-blur-sm"
+>
+  <div class="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] shadow-2xl">
+    <div class="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
+      <svg class="h-4 w-4 text-[var(--text-muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.3-4.3" />
+      </svg>
+      <h2 id="search-modal-title" class="sr-only">Search DroidBridge documentation</h2>
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Search installation, MTP, JSON-RPC, RustyFiles, troubleshooting…"
+        autocomplete="off"
+        class="w-full bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
+      />
+      <button
+        type="button"
+        data-close-search
+        class="rounded-md border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
+      >
+        Esc
+      </button>
+    </div>
+
+    <div id="search-results" class="max-h-96 overflow-y-auto p-2 text-sm">
+      <p class="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
+        Type to search documentation, architecture specs, troubleshooting, and pages.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const modal = document.getElementById('search-modal');
+    const input = document.getElementById('search-input');
+    const resultsEl = document.getElementById('search-results');
+    let indexCache = null;
+
+    async function loadIndex() {
+      if (indexCache) return indexCache;
+      const res = await fetch('/search-index.json');
+      indexCache = await res.json();
+      return indexCache;
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function render(items, query) {
+      if (!resultsEl) return;
+      if (!items.length) {
+        resultsEl.innerHTML = `<p class="px-3 py-6 text-center text-xs text-[var(--text-muted)]">No results found for “${escapeHtml(query)}”.</p>`;
+        return;
+      }
+      resultsEl.innerHTML = items
+        .slice(0, 12)
+        .map(
+          (item) => `
+          <a href="${escapeHtml(item.url)}" class="block rounded-xl px-3.5 py-2.5 hover:bg-[var(--accent-bg)] transition-colors">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-[var(--text)]">${escapeHtml(item.title)}</span>
+              <span class="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">${escapeHtml(item.section)}</span>
+            </div>
+            <p class="mt-1 line-clamp-2 text-xs text-[var(--text-secondary)]">${escapeHtml(item.description)}</p>
+          </a>
+        `
+        )
+        .join('');
+    }
+
+    async function runSearch(query) {
+      const items = await loadIndex();
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        render(items.slice(0, 8), '');
+        return;
+      }
+      const terms = q.split(/\s+/).filter(Boolean);
+      const scored = items
+        .map((item) => {
+          const title = item.title.toLowerCase();
+          const desc = item.description.toLowerCase();
+          const body = item.content.toLowerCase();
+          let score = 0;
+          for (const t of terms) {
+            if (title.includes(t)) score += 6;
+            else if (desc.includes(t)) score += 3;
+            else if (body.includes(t)) score += 1;
+            else return null;
+          }
+          return { item, score };
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.score - a.score)
+        .map((x) => x.item);
+      render(scored, query);
+    }
+
+    function openModal() {
+      modal?.classList.remove('hidden');
+      modal?.classList.add('flex');
+      input?.focus();
+      runSearch(input?.value || '');
+    }
+
+    function closeModal() {
+      modal?.classList.add('hidden');
+      modal?.classList.remove('flex');
+    }
+
+    document.querySelectorAll('[data-open-search]').forEach((btn) => btn.addEventListener('click', openModal));
+    document.querySelectorAll('[data-close-search]').forEach((btn) => btn.addEventListener('click', closeModal));
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    input?.addEventListener('input', (e) => runSearch(e.target.value));
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openModal();
+      } else if (e.key === 'Escape' && !modal?.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+  })();
+</script>

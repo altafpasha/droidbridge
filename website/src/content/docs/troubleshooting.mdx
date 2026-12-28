@@ -1,0 +1,48 @@
+---
+title: Troubleshooting
+description: Resolve USB MTP detection issues, ExclusiveAccess contention (Photos, Image Capture, MacDroid), locked storage, and Gatekeeper warnings.
+section: Reference
+order: 8
+keywords: [troubleshooting, ExclusiveAccess, MacDroid, Image Capture, ptpcamerad, USB busy, Gatekeeper]
+---
+
+Most USB MTP connection issues on macOS come down to Android USB mode selection or another macOS app claiming exclusive access to the USB interface.
+
+## Android Phone Does Not Appear in Devices List
+
+1. **Confirm USB Mode on Android:** Unlock your phone screen, swipe down the notification shade, tap the **USB** notification, and choose **File Transfer / Android Auto (MTP)**. Charging-only (`No data transfer`), MIDI (`class=0x01`), and USB Tethering modes do not expose MTP storage, so DroidBridge intentionally returns an empty list (`[]`).
+2. **Check the USB Cable or Hub:** Charge-only cables omit data wires. Verify macOS sees the device over USB:
+
+```sh
+ioreg -p IOUSB -w0 | grep -i -E "Android|OnePlus|Pixel|Samsung|MTP"
+```
+
+3. Click **Refresh** inside DroidBridge after switching USB mode.
+
+## "Another macOS app holds exclusive USB access" (`ExclusiveAccess`)
+
+macOS permits only **one** user-space process to hold an MTP interface claim at a time. Common conflicting apps include:
+
+- **Apple Photos** & **Image Capture** (`ptpcamerad`)
+- **Android File Transfer** or **OpenMTP**
+- **MacDroid** background helpers / Finder extensions
+- A second standalone `droidbridge serve` running with a different `--data` folder
+
+**Fix:** Quit the conflicting app, verify no duplicate daemon holds the port (`ps aux | grep droidbridge`), and click **Refresh** or **Retry**.
+
+## "Phone Storage Locked or Unavailable" (`LockedOrNoStorage`)
+
+MTP opened a session, but Android returned zero storage volumes because the lock screen security gate is active. Unlock the phone screen (PIN/biometric) and confirm any **"Allow access to phone data?"** prompt, then refresh.
+
+## Transfer Interrupted or Cable Unplugged (`Disconnected` / `DeviceReset`)
+
+- Mid-transfer cancellation or USB disconnection moves active transfers to `cancelled` or `failed` and deletes incomplete `.dbpart` temporary files on macOS.
+- Reconnect the USB cable, unlock the phone, re-select **File Transfer (MTP)**, and click **Refresh** / **Retry**.
+
+## Cleaning Up Old MacDroid CloudStorage Entries in RustyFiles
+
+If you previously ran MacDroid, macOS may retain `MacDroid-*` directories inside `~/Library/CloudStorage/`. Quit MacDroid completely, then either right-click the stale entry in RustyFiles' sidebar and select **Hide this place**, or remove leftover folders in Finder (`⌘⇧G` → `~/Library/CloudStorage/`).
+
+## Gatekeeper Warning on Downloaded `.dmg`
+
+Verify `SHA256SUMS` first (`shasum -a 256 -c SHA256SUMS --ignore-missing`), then Right-click `DroidBridge.app` in `/Applications` → **Open**, or click **Open Anyway** in **System Settings → Privacy & Security**.

@@ -1,0 +1,33 @@
+---
+title: Getting Started
+description: Quick orientation, macOS system requirements, USB MTP connection basics, and hardware verification status.
+section: Start Here
+order: 1
+keywords: [getting started, macOS, Android USB MTP, OnePlus 13R, requirements]
+---
+
+DroidBridge brings direct USB Media Transfer Protocol (MTP) browsing and file transfer to macOS without kernel extensions, Android companion apps, or ADB Developer Options.
+
+## System Requirements
+
+- **Mac Hardware & OS:** macOS 13.0 Ventura or newer. Apple Silicon (`arm64`) binaries and DMGs are tested locally; Intel (`x86_64`) binaries are cross-compiled in GitHub Actions and structurally verified (runtime Intel Mac hardware testing is pending).
+- **Android Phone:** Unlocked screen connected via a **data-capable USB cable** (charge-only cables lack USB data lines).
+- **USB Mode:** Set to **File Transfer / Android Auto (MTP)**.
+
+## Three-Step First Connection
+
+1. **Install DroidBridge** from the [Download page](/download/) (`DroidBridge-arm64.dmg` or `DroidBridge-x86_64.dmg`) or via [RustyFiles integration](/docs/rustyfiles-integration/).
+2. **Connect and unlock your Android device.** Swipe down the Android notification shade, tap the USB connection notification, and choose **File Transfer / Android Auto**.
+3. **Select your storage volume.** Launch **DroidBridge.app**, click your connected phone in the sidebar, open **Internal shared storage** (or a removable SD card if exposed), and drag/drop or copy files cleanly between your Mac and phone.
+
+## Standalone vs RustyFiles Mode
+
+| Mode | How It Launches | Daemon Lifecycle |
+| :--- | :--- | :--- |
+| **Standalone (`DroidBridge.app`)** | Launched from `/Applications/DroidBridge.app` | Auto-spawns `droidbridge serve` and shuts it down cleanly on quit. |
+| **Hosted by RustyFiles** | Launched or browsed through RustyFiles | Shares RustyFiles' single `droidbridge serve` daemon via `host.json` so two processes never contend for USB exclusive access. |
+
+## Hardware & Feature Transparency
+
+- **Verified physically:** Discovery, storage `00010001` enumeration, 88-entry root listings, directory creation, rename/delete, streaming 128 KiB and 64 MiB SHA-256 transfers, Copy/Cut/Paste, conflict resolution, and cancellation on Apple Silicon macOS with a physical **OnePlus 13R**.
+- **USB MTP only today:** DroidBridge does not currently use ADB or offer wireless/Wi-Fi transfer. Wireless transport is planned only after broader multi-OEM USB MTP verification.

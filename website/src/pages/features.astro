@@ -1,0 +1,125 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../data/site';
+
+const releasedFeatures = [
+  {
+    title: 'Rust USB MTP Engine (db-mtp-engine)',
+    detail:
+      'Pure-Rust user-space USB MTP implementation over mtp-rs and nusb with live device arrival/departure watching and explicit ErrorClass reporting.',
+  },
+  {
+    title: 'Internal Storage & SD Volume Enumeration',
+    detail:
+      'Lists Android Internal shared storage and exposes removable SD volumes when the connected Android device publishes them over MTP.',
+  },
+  {
+    title: 'Native Finder-Style Copy, Cut, Paste & CRUD',
+    detail:
+      'Right-click context menus, keyboard shortcuts (⌘C, ⌘X, ⌘V, ⌘A, Delete, Enter), drag-and-drop uploads, New Folder, Rename, Delete, and Get Info.',
+  },
+  {
+    title: 'Recursive Folders & Conflict Handling',
+    detail:
+      'Copies folders and empty subdirectories cleanly between Mac and Android, prompting Replace, Keep Both, Skip, or Cancel on collisions.',
+  },
+  {
+    title: '256 KiB Streaming Transfers & Safe Cancellation',
+    detail:
+      'Transfers large files via streaming chunks using .dbpart staging without buffering full file contents in RAM. Cut deletes sources only after verification succeeds.',
+  },
+  {
+    title: 'Authenticated Loopback JSON-RPC Service',
+    detail:
+      'droidbridge serve binds strictly to 127.0.0.1:0 with 0600 rpc.json bearer authentication, Host/Origin middleware, and clean shutdown cleanup.',
+  },
+];
+
+const breadcrumbs = [
+  { name: 'Home', url: '/' },
+  { name: 'Features', url: '/features/' },
+];
+---
+
+<BaseLayout
+  title="Features"
+  description="Released v0.1.1 capabilities, experimental RustyFiles add-on integration, pending upstream PRs, and planned roadmap for DroidBridge."
+  path="/features/"
+  breadcrumbs={breadcrumbs}
+>
+  <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+    <div class="max-w-3xl">
+      <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">Product Accuracy</p>
+      <h1 class="mt-2 font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--text)] sm:text-5xl">
+        Features &amp; Verification Status
+      </h1>
+      <p class="mt-4 text-lg leading-relaxed text-[var(--text-secondary)]">
+        Every capability listed below distinguishes what is shipped and verified in <strong class="text-[var(--text)]">v0.1.1</strong> from experimental integrations, open upstream pull requests, and future milestones.
+      </p>
+    </div>
+
+    <!-- Released Features -->
+    <div class="mt-12">
+      <div class="flex items-center gap-3">
+        <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400">
+          Released in v0.1.1
+        </span>
+        <span class="text-xs text-[var(--text-muted)]">Apple Silicon tested with OnePlus 13R · Intel x86_64 cross-compiled in CI</span>
+      </div>
+
+      <div class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {releasedFeatures.map((feat) => (
+          <div class="card-surface rounded-2xl p-6">
+            <h2 class="text-base font-semibold text-[var(--text)]">{feat.title}</h2>
+            <p class="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">{feat.detail}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- Experimental & Upstream PR Status -->
+    <div class="mt-16 grid gap-8 lg:grid-cols-2">
+      <div class="card-surface rounded-2xl p-7">
+        <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+          Experimental &amp; Upstream PRs
+        </span>
+        <h2 class="mt-4 text-xl font-bold text-[var(--text)]">RustyFiles Integration Status</h2>
+        <ul class="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+          <li>
+            <strong class="text-[var(--text)]">Custom Add-on Feed (Available Now):</strong> Pass <code class="font-mono">RF_ADDONS_MANIFEST</code> to install and update DroidBridge <code class="font-mono">v0.1.1</code> directly inside RustyFiles Settings → Add-ons.
+          </li>
+          <li>
+            <strong class="text-[var(--text)]">Official Marketplace Listing (Pending Review):</strong> Submitted separately in{' '}
+            <a href={SITE.marketplacePrUrl} target="_blank" rel="noopener noreferrer" class="text-[var(--accent-text)] underline">
+              gelenmedya/rustyfiles#7316
+            </a>.
+          </li>
+          <li>
+            <strong class="text-[var(--text)]">Native In-Tab Sidebar Adapter (Pending Review):</strong> Submitted separately in{' '}
+            <a href={SITE.hostPrUrl} target="_blank" rel="noopener noreferrer" class="text-[var(--accent-text)] underline">
+              gelenmedya/rustyfiles#7290
+            </a>. Unpatched RustyFiles launches DroidBridge as a standalone macOS window via <strong>Open</strong>.
+          </li>
+        </ul>
+      </div>
+
+      <div class="card-surface rounded-2xl p-7">
+        <span class="rounded-full border border-slate-500/30 bg-slate-500/10 px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+          Not Yet Implemented (Planned Roadmap)
+        </span>
+        <h2 class="mt-4 text-xl font-bold text-[var(--text)]">Explicit Boundaries &amp; Future Work</h2>
+        <ul class="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+          <li>
+            <strong class="text-[var(--text)]">No ADB or Wireless Transfer Yet:</strong> Initial transport is strictly USB MTP. Wi-Fi / LAN transfer is planned only after broader multi-OEM USB MTP hardening.
+          </li>
+          <li>
+            <strong class="text-[var(--text)]">Hardware Verification Matrix:</strong> Verified physically on macOS arm64 + OnePlus 13R; multi-OEM (Samsung, Pixel), physical microSD hardware, mid-transfer physical cable-pull soak tests, and native Intel Mac hardware execution remain on the Phase 2 hardening checklist.
+          </li>
+          <li>
+            <strong class="text-[var(--text)]">Code Signing:</strong> Community builds are currently ad-hoc signed without Apple notarization until Developer ID CI secrets are provisioned.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

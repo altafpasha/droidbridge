@@ -1,0 +1,133 @@
+---
+import { SITE } from '../data/site';
+import { LATEST_RELEASE } from '../data/release';
+
+export interface BreadcrumbItem {
+  name: string;
+  url: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  path?: string;
+  type?: 'website' | 'article';
+  image?: string;
+  breadcrumbs?: BreadcrumbItem[];
+  includeSoftwareSchema?: boolean;
+}
+
+const {
+  title,
+  description,
+  path = Astro.url.pathname,
+  type = 'website',
+  image = SITE.ogImage,
+  breadcrumbs = [],
+  includeSoftwareSchema = false,
+} = Astro.props;
+
+const canonicalUrl = new URL(path, SITE.url).toString();
+const fullTitle = title === SITE.name ? `${SITE.name} — ${SITE.tagline}` : `${title} | ${SITE.name}`;
+const ogImageUrl = new URL(image, SITE.url).toString();
+
+const organizationSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'DroidBridge',
+  url: SITE.url,
+  logo: new URL(SITE.iconImage, SITE.url).toString(),
+  sameAs: [SITE.repoUrl, SITE.rustyfilesRepoUrl],
+};
+
+const softwareSchema = includeSoftwareSchema
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'DroidBridge',
+      applicationCategory: 'UtilitiesApplication',
+      operatingSystem: 'macOS 13.0+',
+      softwareVersion: LATEST_RELEASE.version,
+      url: SITE.url,
+      downloadUrl: `${SITE.url}/download/`,
+      releaseNotes: LATEST_RELEASE.releaseUrl,
+      license: 'https://opensource.org/licenses/MIT',
+      isAccessibleForFree: true,
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      },
+      author: {
+        '@type': 'Person',
+        name: SITE.author,
+      },
+      description,
+    }
+  : null;
+
+const breadcrumbSchema =
+  breadcrumbs.length > 0
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: breadcrumbs.map((item, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: item.name,
+          item: new URL(item.url, SITE.url).toString(),
+        })),
+      }
+    : null;
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{fullTitle}</title>
+<meta name="description" content={description} />
+<meta
+  name="keywords"
+  content="Android file transfer for Mac, Android file manager macOS, Transfer files from Android to Mac, Mac Android MTP, Open-source Android file manager, DroidBridge"
+/>
+<link rel="canonical" href={canonicalUrl} />
+
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="sitemap" href="/sitemap-index.xml" />
+
+<!-- Open Graph -->
+<meta property="og:site_name" content={SITE.name} />
+<meta property="og:type" content={type} />
+<meta property="og:title" content={fullTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:image" content={ogImageUrl} />
+<meta property="og:image:alt" content="DroidBridge — macOS Android USB MTP file manager" />
+
+<!-- Twitter Cards -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={fullTitle} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={ogImageUrl} />
+
+<!-- Structured Data -->
+<script is:inline type="application/ld+json" set:html={JSON.stringify(organizationSchema)} />
+{softwareSchema && (
+  <script is:inline type="application/ld+json" set:html={JSON.stringify(softwareSchema)} />
+)}
+{breadcrumbSchema && (
+  <script is:inline type="application/ld+json" set:html={JSON.stringify(breadcrumbSchema)} />
+)}
+
+<!-- Prevent theme flash; default to dark mode aligned with brand direction -->
+<script is:inline>
+  (() => {
+    try {
+      const saved = localStorage.getItem('db-theme');
+      const theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (_) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  })();
+</script>

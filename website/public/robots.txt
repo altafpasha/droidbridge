@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://droidbridge.codesec.me/sitemap-index.xml

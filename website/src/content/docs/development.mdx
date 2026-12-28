@@ -1,0 +1,64 @@
+---
+title: Development, Packaging & Release Process
+description: Build DroidBridge from source with Rust 1.90+, run virtual-device and hardware tests, package DMGs/ZIPs, and trigger CI releases.
+section: Reference
+order: 9
+keywords: [development, build from source, package-macos.sh, create-dmg.sh, release.yml, hardware test]
+---
+
+## Prerequisites
+
+- **macOS 13.0+** with Xcode or Xcode Command Line Tools (`swift`, `codesign`, `ditto`, `hdiutil`)
+- **Rust toolchain `>= 1.90`** (`edition = "2024"`). Add `x86_64-apple-darwin` / `aarch64-apple-darwin` targets via `rustup target add` for cross-compilation.
+- **Python 3** for documentation link verification, manifest schema checks, and physical hardware smoke testing.
+
+Note: `droidbridge-window` activates `gpui_platform`'s `runtime_shaders` feature so Metal shaders compile at runtime without requiring a separate Xcode Metal Toolchain download.
+
+## Building & Running Tests
+
+```sh
+# Format and strict Clippy lint checks
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+
+# Run engine (unit + virtual_mtp) and UI tests offline/sandboxed
+cargo test --locked -p db-mtp-engine -p droidbridge-window
+
+# Run daemon JSON-RPC & auth integration tests (requires loopback TCP)
+cargo test --locked -p droidbridge
+
+# Launch standalone macOS desktop UI (spawns & shuts down `droidbridge serve`)
+cargo run -p droidbridge-window
+```
+
+## Hardware Smoke Testing
+
+Connect an unlocked Android phone via USB in **File Transfer (MTP)** mode and run:
+
+```sh
+python3 scripts/hardware-smoke-test.py
+```
+
+This script verifies device discovery, storage enumeration, directory creation, 128 KiB and 64 MiB SHA-256 uploads/downloads, `conflict_policy: "rename"`, mid-transfer cancellation with `.dbpart` cleanup, and teardown inside a temporary test folder on the phone.
+
+## Reproducible macOS Packaging (`.app`, `.zip`, `.dmg`)
+
+```sh
+# Build Apple Silicon and Intel release binaries, AppIcon.icns, bundles, ZIPs & DMGs
+./scripts/package-macos.sh aarch64-apple-darwin macos-arm64 dist
+./scripts/package-macos.sh x86_64-apple-darwin macos-x64 dist
+
+# Validate SVG assets, relative links, ZIP layouts, and SHA-256 digests
+python3 scripts/check-docs.py
+python3 scripts/verify-addons-entry.py addon/addons.json --dist-dir dist
+(cd dist && shasum -a 256 -c SHA256SUMS)
+```
+
+Outputs placed in `dist/`:
+- `DroidBridge-arm64.dmg` & `DroidBridge-x86_64.dmg`
+- `droidbridge-<version>-macos-arm64.zip` (+ `.sha256`) & `droidbridge-<version>-macos-x64.zip` (+ `.sha256`)
+- `SHA256SUMS`
+
+## GitHub Actions Release Workflow (`.github/workflows/release.yml`)
+
+Pushing an annotated tag `vX.Y.Z` (matching `Cargo.toml` `[workspace.package].version`) automatically runs formatting, Clippy, workspace tests, doc/manifest checks, cross-architecture `macos-15-intel` builds (`arm64` & `x64`), bundle architecture (`file`), dynamic library (`otool -L`), `hdiutil verify`, and publishes the GitHub Release via `github-actions[bot]`.

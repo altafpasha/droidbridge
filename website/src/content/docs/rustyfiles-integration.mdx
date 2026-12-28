@@ -1,0 +1,55 @@
+---
+title: RustyFiles Integration
+description: How DroidBridge integrates with RustyFiles as an experimental community add-on and native macOS sidebar host adapter.
+section: Integrations & Internals
+order: 5
+keywords: [RustyFiles, addons.json, RF_ADDONS_MANIFEST, host.json, Swift, PR 7316, PR 7290]
+---
+
+DroidBridge is built both as a standalone macOS application (`DroidBridge.app`) and as an **experimental community add-on** for [RustyFiles](https://github.com/gelenmedya/rustyfiles).
+
+## Upstream Status (Transparent Overview)
+
+| Integration Layer | Status | Details |
+| :--- | :--- | :--- |
+| **Standalone macOS App** | Released (`v0.1.1`) | Works independently without RustyFiles installed. |
+| **Custom Add-on Feed** | Available now | Point `RF_ADDONS_MANIFEST` at DroidBridge's `addon/addons.json` feed. |
+| **Official Marketplace Listing** | Open PR (`#7316`) | [DroidBridge joins the community add-on marketplace](https://github.com/gelenmedya/rustyfiles/pull/7316). |
+| **Native In-Tab Sidebar Host** | Open PR (`#7290`) | [Add native DroidBridge Android storage browsing integration](https://github.com/gelenmedya/rustyfiles/pull/7290). |
+
+> An **unpatched** upstream RustyFiles build installs DroidBridge from Settings → Add-ons and opens the standalone `DroidBridge.app` window via **Open**. Browsing Android phones directly inside RustyFiles sidebar tabs requires either PR `#7290` or building RustyFiles with `addon/rustyfiles-macos-host-adapter.patch`.
+
+## Installing via Custom Marketplace Feed
+
+Run RustyFiles with `RF_ADDONS_MANIFEST` pointed at DroidBridge's live community feed:
+
+```sh
+RF_ADDONS_MANIFEST="https://raw.githubusercontent.com/altafpasha/droidbridge/main/addon/addons.json" \
+  open -n /Applications/rustyfiles.app
+```
+
+1. Open **Settings → Add-ons** inside RustyFiles.
+2. Click **Install** next to **DroidBridge** (RustyFiles downloads the CPU-matching ZIP, checks SHA-256 against `addon/addons.json`, and extracts `DroidBridge.app` into `~/Library/Application Support/rustyfiles/addons/droidbridge/0.1.1/`).
+3. Click **Open** to launch `DroidBridge.app`. Note that `droidbridge-window` automatically reads `--theme`, `--lang`, and `RUSTYFILES_LOOK` (`look.json`) to match RustyFiles' appearance.
+
+## Shared Daemon Coordination (`host.json`)
+
+Because macOS permits only one USB MTP process per Android interface, RustyFiles' Swift host adapter (`DroidBridge.swift`) writes `host.json` alongside `DroidBridge.app/Contents/MacOS/droidbridge`:
+
+```json
+{
+  "data": "~/Library/Application Support/rustyfiles/droidbridge",
+  "downloads": "~/Downloads"
+}
+```
+
+When standalone `DroidBridge.app` launches later, `client.rs` reads `host.json` and connects to RustyFiles' already-running `droidbridge serve` daemon over loopback JSON-RPC instead of spawning a duplicate competing daemon.
+
+## Native Host Adapter Architecture (PR #7290)
+
+The self-contained host patch (`addon/rustyfiles-macos-host-adapter.patch`) wires:
+
+- **`DroidBridge.swift`:** `droidbridge serve` process manager, `rpc.json` client, 3-second device monitor, `NSPasteboard` clipboard (`com.rustyfiles.droidbridge.clipboard`), and Status Center transfer runners.
+- **`DroidBridgePage.swift`:** Native AppKit file table view (`rustyfiles:droidbridge?device=<id>&path=<path>`) supporting right-click Copy/Cut/Paste, New Folder, Rename, Delete, Get Info, and drag-and-drop.
+- **`Sidebar.swift` & `BrowserWindowController.swift`:** Adds connected phones cleanly to the sidebar without breaking Ferry or HyperDownload.
+- **`SelfTest.swift`:** Automated `RF_SELFTEST=1` checks verifying `RF_ADDONS_MANIFEST` resolution, install, authenticated `db.getVersion` / `db.getState` / `db.listDevices`, URL routing, shutdown, and uninstall.

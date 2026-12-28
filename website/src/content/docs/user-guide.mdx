@@ -1,0 +1,47 @@
+---
+title: User Guide
+description: Navigate Android storage volumes, Mac places, right-click context menus, keyboard shortcuts, Copy/Cut/Paste, and folder operations.
+section: Using DroidBridge
+order: 3
+keywords: [user guide, Android storage, context menu, Copy, Cut, Paste, shortcuts]
+---
+
+DroidBridge organizes your connected Mac locations (**MAC PLACES**) and Android phones in one responsive window with macOS dark and light glass themes.
+
+## Connecting & Selecting Storage
+
+1. Connect an unlocked Android phone via USB and choose **File Transfer / Android Auto (MTP)** on the phone.
+2. Select your device in the left sidebar (`OnePlus 13R`, etc.).
+3. Choose **Internal shared storage** (typically volume key `00010001`) or a secondary SD card volume if exposed by the device.
+
+## Context Menus
+
+Right-click actions adapt automatically to the selected item and location:
+
+| Target Location | Available Menu Actions |
+| :--- | :--- |
+| **Android file or folder** | Open, Copy, Cut, Rename, Delete, Get Info, Select All |
+| **Empty Android folder area** | Paste, New Folder, Refresh, Select All |
+| **Local Mac file or folder** | Open in Finder, Copy, Cut, Rename, Delete, Get Info |
+| **Empty Mac folder area** | Paste, New Folder, Refresh |
+
+Unavailable actions (such as pasting into a read-only storage volume or pasting when the clipboard is empty) are disabled rather than failing unexpectedly.
+
+## Keyboard Shortcuts
+
+- `⌘C` — Copy selected files or folders
+- `⌘X` — Cut selected files or folders (safely verified before source deletion)
+- `⌘V` — Paste clipboard items into the active Mac or Android directory
+- `⌘A` — Select all items in the active pane
+- `Delete` / `Backspace` — Delete selected items (with confirmation for irreversible MTP deletion)
+- `Enter` — Open selected folder or item
+- `⌘F` / `⌘R` — Search filter / Refresh directory (standalone window)
+
+Text inputs (Rename dialogs, Search fields, Settings inputs) capture keyboard events normally so shortcuts never steal typing focus.
+
+## Breadcrumbs & Folder Management
+
+- Click any segment in the breadcrumb bar to jump directly back up the directory tree (`Internal shared storage › DCIM › Camera`).
+- Use **New Folder** to create subdirectories directly over MTP.
+- **Rename** updates the item name on the device using canonical virtual paths (`<storage_key>/<path>`).
+- **Delete** removes files or directories over USB MTP. Note that Android MTP deletes items directly without a macOS Trash bin.

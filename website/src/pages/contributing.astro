@@ -1,0 +1,73 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../data/site';
+
+const breadcrumbs = [
+  { name: 'Home', url: '/' },
+  { name: 'Contributing', url: '/contributing/' },
+];
+---
+
+<BaseLayout
+  title="Contributing"
+  description="How to contribute to DroidBridge: crate boundaries, Rust/Swift local checks, DMG packaging, hardware verification policy, and security reporting."
+  path="/contributing/"
+  breadcrumbs={breadcrumbs}
+>
+  <section class="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+    <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">Open Source · MIT License</p>
+    <h1 class="mt-2 font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--text)]">
+      Contributing to DroidBridge
+    </h1>
+    <p class="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
+      DroidBridge welcomes bug reports, multi-OEM Android hardware reports, protocol fixes, and documentation improvements cleanly scoped to our three-crate Rust architecture.
+    </p>
+
+    <div class="mt-10 space-y-6">
+      <div class="card-surface rounded-2xl p-6 sm:p-8">
+        <h2 class="text-xl font-bold text-[var(--text)]">Architectural Boundaries</h2>
+        <ul class="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)] list-disc pl-5">
+          <li>
+            <code class="font-mono">crates/db-mtp-engine</code>: Owns USB device discovery, hotplug watching, MTP sessions, canonical virtual paths, and Copy/Cut/Paste streaming transfers. Never persist volatile <code class="font-mono">ObjectHandle</code>s across sessions.
+          </li>
+          <li>
+            <code class="font-mono">crates/droidbridge</code>: Owns the background loopback HTTP/JSON-RPC service, <code class="font-mono">Host</code>/<code class="font-mono">Origin</code> guards, <code class="font-mono">rpc.json</code> auth, and CLI flags.
+          </li>
+          <li>
+            <code class="font-mono">crates/droidbridge-window</code>: Owns the standalone GPUI desktop UI, theme <code class="font-mono">look.json</code> integration, clipboard manager, and transfer queue drawer.
+          </li>
+          <li>
+            <code class="font-mono">addon/</code> &amp; <code class="font-mono">website/</code>: RustyFiles manifest/Swift adapter patch and this static Astro portal.
+          </li>
+        </ul>
+      </div>
+
+      <div class="card-surface rounded-2xl p-6 sm:p-8">
+        <h2 class="text-xl font-bold text-[var(--text)]">Required Local Verification</h2>
+        <pre class="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#0d0f15] p-4 font-mono text-xs text-slate-200 leading-relaxed"><code>cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+python3 scripts/check-docs.py
+python3 scripts/verify-addons-entry.py addon/addons.json</code></pre>
+        <p class="mt-4 text-sm text-[var(--text-secondary)]">
+          Always distinguish <code class="font-mono">mtp-rs</code> virtual-device tests from physical Android USB hardware checks, and never invent release checksums.
+        </p>
+      </div>
+
+      <div class="card-surface rounded-2xl p-6 sm:p-8">
+        <h2 class="text-xl font-bold text-[var(--text)]">Issues, PRs &amp; Security Reports</h2>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <a href={`${SITE.repoUrl}/issues`} target="_blank" rel="noopener noreferrer" class="btn-secondary text-sm">
+            Open GitHub Issue
+          </a>
+          <a href="/docs/development/" class="btn-secondary text-sm">
+            Building from Source Guide
+          </a>
+          <a href="/docs/security/" class="btn-secondary text-sm">
+            Security Model
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

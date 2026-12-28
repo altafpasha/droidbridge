@@ -72,27 +72,68 @@ fi
 STAGE_KB="$(du -sk "$STAGE_DIR" | awk '{print $1}')"
 IMAGE_MB="$(( (STAGE_KB / 1024) + 24 ))"
 
-hdiutil create \
-    -srcfolder "$STAGE_DIR" \
-    -volname "$VOL_NAME" \
-    -fs HFS+ \
-    -fsargs "-c c=64,a=16,e=16" \
-    -format UDRW \
-    -size "${IMAGE_MB}m" \
-    "$RW_DMG" >/dev/null
+# Ensure no stale DroidBridge volume collides before creating/mounting RW DMG
+detach_droidbridge_volumes() {
+    for vol in /Volumes/"$VOL_NAME"*; do
+        if [ -d "$vol" ]; then
+            hdiutil detach "$vol" -force >/dev/null 2>&1 || true
+        fi
+    done
+}
+detach_droidbridge_volumes
 
-# Ensure no stale DroidBridge volume collides before mounting RW DMG
-if [ -d "/Volumes/$VOL_NAME" ]; then
-    hdiutil detach "/Volumes/$VOL_NAME" -force >/dev/null 2>&1 || true
+# Create a blank RW HFS+ image and populate it explicitly rather than using `-srcfolder`
+# (macOS Spotlight/DiskArbitration on CI runners can race `-srcfolder`'s internal unmount with EBUSY).
+CREATED=0
+for attempt in 1 2 3 4; do
+    rm -f "$RW_DMG"
+    detach_droidbridge_volumes
+    if hdiutil create \
+        -size "${IMAGE_MB}m" \
+        -volname "$VOL_NAME" \
+        -fs HFS+ \
+        -fsargs "-c c=64,a=16,e=16" \
+        -type UDIF \
+        "$RW_DMG" >/dev/null 2>&1; then
+        CREATED=1
+        break
+    fi
+    echo "warning: hdiutil create failed on attempt $attempt; retrying..." >&2
+    sleep $((attempt * 2))
+done
+if [ "$CREATED" -ne 1 ]; then
+    hdiutil create \
+        -size "${IMAGE_MB}m" \
+        -volname "$VOL_NAME" \
+        -fs HFS+ \
+        -fsargs "-c c=64,a=16,e=16" \
+        -type UDIF \
+        "$RW_DMG"
 fi
 
-MOUNT_INFO="$(hdiutil attach -readwrite -noverify -noautoopen "$RW_DMG")"
+MOUNT_INFO=""
+for attempt in 1 2 3 4; do
+    if MOUNT_INFO="$(hdiutil attach -readwrite -noverify -noautoopen "$RW_DMG" 2>/dev/null)"; then
+        break
+    fi
+    sleep $((attempt * 2))
+done
 MOUNT_POINT="$(echo "$MOUNT_INFO" | awk -F'\t' '/\/Volumes\//{print $NF; exit}')"
 if [ -z "$MOUNT_POINT" ] || [ ! -d "$MOUNT_POINT" ]; then
     echo "error: failed to locate mounted DMG volume" >&2
     exit 1
 fi
 VOL_BASENAME="$(basename "$MOUNT_POINT")"
+
+# Prevent Spotlight from indexing the staging volume and holding open handles on detach
+mdutil -i off "$MOUNT_POINT" >/dev/null 2>&1 || true
+touch "$MOUNT_POINT/.metadata_never_index" 2>/dev/null || true
+
+ditto "$STAGE_DIR/.background" "$MOUNT_POINT/.background"
+ditto "$STAGE_DIR/DroidBridge.app" "$MOUNT_POINT/DroidBridge.app"
+ln -s /Applications "$MOUNT_POINT/Applications"
+cp "$STAGE_DIR/LICENSE" "$MOUNT_POINT/LICENSE"
+cp "$STAGE_DIR/Install & First-Launch.txt" "$MOUNT_POINT/Install & First-Launch.txt"
 
 # Apply Finder drag-and-drop view options when a GUI Finder session is available
 if pgrep -x Finder >/dev/null 2>&1; then
@@ -127,10 +168,21 @@ end timeout
 APPLESCRIPT
 fi
 
-# Hide .background metadata cleanly
+# Hide .background metadata cleanly and detach with retries for CI Spotlight/Finder contention
 chflags hidden "$MOUNT_POINT/.background" 2>/dev/null || true
+chflags hidden "$MOUNT_POINT/.metadata_never_index" 2>/dev/null || true
 sync
-hdiutil detach "$MOUNT_POINT" >/dev/null
+DETACHED=0
+for attempt in 1 2 3 4; do
+    if hdiutil detach "$MOUNT_POINT" >/dev/null 2>&1; then
+        DETACHED=1
+        break
+    fi
+    sleep $((attempt * 2))
+done
+if [ "$DETACHED" -ne 1 ]; then
+    hdiutil detach "$MOUNT_POINT" -force >/dev/null
+fi
 MOUNT_POINT=""
 
 rm -f "$OUT_DMG"

@@ -1,0 +1,27 @@
+---
+title: Security & Privacy
+description: Threat model, loopback RPC authentication, Host/Origin middleware, path traversal validation, and macOS code signing status.
+section: Integrations & Internals
+order: 7
+keywords: [security, privacy, loopback, bearer token, Host guard, Origin, code signing]
+---
+
+DroidBridge exposes USB MTP operations exclusively to local processes running under the signed-in macOS user account, with **zero telemetry, analytics, cloud accounts, or outbound network connections**.
+
+## Trust Boundaries & Implemented Controls
+
+| Surface | Threat Addressed | Control in `droidbridge` & `db-mtp-engine` |
+| :--- | :--- | :--- |
+| **Network Listener** | Remote LAN / WAN exposure | `droidbridge serve` binds strictly to `(127.0.0.1, 0)`; `0.0.0.0` is never used. |
+| **Browser CSRF & DNS Rebinding** | Malicious web pages calling local RPC | `guard::check_request` requires a single `Host` header equal to `127.0.0.1:<port>` or `localhost:<port>`, and returns `403 Forbidden` if any foreign or duplicate `Origin` header is present. |
+| **Local Multi-User / Unauth Callers** | Unauthorized loopback requests | `host::generate_token` draws 32 bytes from `getrandom::fill` (64-hex token). Written atomically via `0600` temp file rename to `rpc.json`. `rpc::handle_one` verifies `params[0] == "token:<secret>"` using `guard::constant_time_eq`. |
+| **Stale PID / Port Reuse** | Leftover discovery file pointing to wrong process | `remove_rpc_file_if_ours` checks that `pid` inside `rpc.json` equals the exiting PID before unlinking. |
+| **Path Traversal & Illegal Names** | Arbitrary disk writes or MTP errors | `VirtualPath::parse` rejects empty segments, `.` / `..`, `//`, `\`, NUL/control characters, and names > 254 UTF-16 code units. Local target filenames are sanitized before creating `.dbpart` staging files. |
+| **Memory Exhaustion** | Large HTTP payloads or multi-GB transfers | `DefaultBodyLimit::max(4 MiB)` caps JSON-RPC payloads while uploads/downloads stream directly in `256 KiB` chunks. |
+| **Privacy & Telemetry** | Unexpected data exfiltration | Zero analytics SDKs, crash uploaders, auto-updaters, or external HTTP clients exist anywhere in the workspace. |
+
+## Code Signing & Notarization Honest Scope
+
+- Public `v0.1.1` community artifacts built on GitHub Actions are **ad-hoc signed** (`codesign --force --sign -`) because Apple Developer ID signing and notarization secrets are not configured in CI.
+- Users downloading `.dmg` images from the web should verify checksums against `SHA256SUMS` and explicitly approve the first launch in Finder or System Settings rather than weakening macOS Gatekeeper globally.
+- `scripts/package-macos.sh` and `.github/workflows/release.yml` already include full hardened-runtime Developer ID (`codesign --options runtime --timestamp`) and `xcrun notarytool` stapling support whenever signing secrets are provisioned.

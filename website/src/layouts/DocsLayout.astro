@@ -1,0 +1,199 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { getCollection } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import { DOC_SECTIONS_ORDER } from '../data/site';
+
+interface Props {
+  title: string;
+  description: string;
+  section: string;
+  currentId: string;
+  headings: MarkdownHeading[];
+}
+
+const { title, description, section, currentId, headings } = Astro.props;
+
+const allDocs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
+
+const grouped = DOC_SECTIONS_ORDER.map((sec) => ({
+  section: sec,
+  items: allDocs.filter((doc) => doc.data.section === sec),
+})).filter((g) => g.items.length > 0);
+
+const currentIdx = allDocs.findIndex((d) => d.id === currentId);
+const prevDoc = currentIdx > 0 ? allDocs[currentIdx - 1] : null;
+const nextDoc = currentIdx >= 0 && currentIdx < allDocs.length - 1 ? allDocs[currentIdx + 1] : null;
+
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const docPath = `/docs/${currentId}/`;
+const breadcrumbs = [
+  { name: 'Home', url: '/' },
+  { name: 'Docs', url: '/docs/' },
+  { name: title, url: docPath },
+];
+---
+
+<BaseLayout title={title} description={description} path={docPath} type="article" breadcrumbs={breadcrumbs}>
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <!-- Mobile Docs Sidebar Trigger -->
+    <div class="flex items-center justify-between border-b border-[var(--border)] py-3 lg:hidden">
+      <button
+        type="button"
+        id="docs-mobile-btn"
+        aria-expanded="false"
+        aria-controls="docs-sidebar-nav"
+        class="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)]"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 12h18M3 6h18M3 18h18" />
+        </svg>
+        <span>Docs Menu · {section}</span>
+      </button>
+      <button
+        type="button"
+        data-open-search
+        class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+      >
+        Search
+      </button>
+    </div>
+
+    <div class="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_220px] lg:gap-10">
+      <!-- Left Sidebar -->
+      <aside
+        id="docs-sidebar-nav"
+        aria-label="Documentation sections"
+        class="hidden lg:block border-b lg:border-b-0 lg:border-r border-[var(--border)] py-6 lg:py-10 lg:pr-6"
+      >
+        <div class="lg:sticky lg:top-24 space-y-6">
+          <button
+            type="button"
+            data-open-search
+            class="hidden lg:flex w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text-secondary)] hover:border-[var(--accent-border)] transition-colors"
+          >
+            <span>Quick search…</span>
+            <kbd class="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+              ⌘K
+            </kbd>
+          </button>
+
+          {grouped.map((group) => (
+            <div>
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-2.5">
+                {group.section}
+              </h2>
+              <ul class="mt-2 space-y-0.5">
+                {group.items.map((item) => {
+                  const active = item.id === currentId;
+                  return (
+                    <li>
+                      <a
+                        href={`/docs/${item.id}/`}
+                        aria-current={active ? 'page' : undefined}
+                        class:list={[
+                          'block rounded-lg px-2.5 py-1.5 text-sm transition-colors',
+                          active
+                            ? 'bg-[var(--accent-bg)] text-[var(--accent-text)] font-medium border border-[var(--accent-border)]'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
+                        ]}
+                      >
+                        {item.data.title}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      <!-- Main Article -->
+      <article class="min-w-0 py-8 lg:py-10">
+        <!-- Breadcrumbs -->
+        <nav aria-label="Breadcrumb" class="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+          <a href="/" class="hover:text-[var(--text)]">Home</a>
+          <span aria-hidden="true">/</span>
+          <a href="/docs/" class="hover:text-[var(--text)]">Docs</a>
+          <span aria-hidden="true">/</span>
+          <span>{section}</span>
+          <span aria-hidden="true">/</span>
+          <span class="text-[var(--text-secondary)]">{title}</span>
+        </nav>
+
+        <header class="mb-8 border-b border-[var(--border)] pb-6">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">{section}</p>
+          <h1 class="mt-2 font-[var(--font-display)] text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text)]">
+            {title}
+          </h1>
+          <p class="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">{description}</p>
+        </header>
+
+        <div class="prose-db">
+          <slot />
+        </div>
+
+        <!-- Prev / Next -->
+        <nav aria-label="Article pagination" class="mt-12 grid grid-cols-1 gap-4 border-t border-[var(--border)] pt-8 sm:grid-cols-2">
+          {prevDoc ? (
+            <a
+              href={`/docs/${prevDoc.id}/`}
+              class="card-surface rounded-xl p-4 no-underline block"
+            >
+              <span class="text-xs text-[var(--text-muted)]">← Previous</span>
+              <div class="mt-1 text-sm font-semibold text-[var(--text)]">{prevDoc.data.title}</div>
+            </a>
+          ) : (
+            <div />
+          )}
+          {nextDoc && (
+            <a
+              href={`/docs/${nextDoc.id}/`}
+              class="card-surface rounded-xl p-4 text-right no-underline block"
+            >
+              <span class="text-xs text-[var(--text-muted)]">Next →</span>
+              <div class="mt-1 text-sm font-semibold text-[var(--text)]">{nextDoc.data.title}</div>
+            </a>
+          )}
+        </nav>
+      </article>
+
+      <!-- Right Table of Contents -->
+      <aside class="hidden xl:block py-10" aria-label="Table of contents">
+        <div class="sticky top-24">
+          {tocHeadings.length > 0 && (
+            <>
+              <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                On this page
+              </h2>
+              <ul class="mt-3 space-y-1.5 border-l border-[var(--border)] pl-3 text-xs">
+                {tocHeadings.map((h) => (
+                  <li class={h.depth === 3 ? 'pl-3' : ''}>
+                    <a
+                      href={`#${h.slug}`}
+                      class="block py-0.5 text-[var(--text-secondary)] hover:text-[var(--accent-text)] transition-colors"
+                    >
+                      {h.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const btn = document.getElementById('docs-mobile-btn');
+    const aside = document.getElementById('docs-sidebar-nav');
+    btn?.addEventListener('click', () => {
+      const open = !aside?.classList.toggle('hidden');
+      btn.setAttribute('aria-expanded', String(open));
+    });
+  })();
+</script>

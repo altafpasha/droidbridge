@@ -1,0 +1,50 @@
+---
+title: Architecture & JSON-RPC
+description: Workspace structure across db-mtp-engine, droidbridge, and droidbridge-window, canonical virtual paths, and local JSON-RPC 2.0 endpoints.
+section: Integrations & Internals
+order: 6
+keywords: [architecture, db-mtp-engine, droidbridge, droidbridge-window, JSON-RPC, VirtualPath]
+---
+
+DroidBridge mirrors a strict separation between USB MTP hardware state, local background serving, and desktop UI rendering across three Rust workspace crates (`edition = "2024"`, MSRV `1.90`):
+
+```text
+crates/
+├── db-mtp-engine/       # USB MTP discovery, sessions, virtual paths, streaming CRUD & paste
+├── droidbridge/         # Headless daemon (`serve`), Axum HTTP guard, JSON-RPC 2.0, rpc.json
+└── droidbridge-window/  # Standalone GPUI + rf-ui macOS application & clipboard state
+```
+
+## 1. MTP Engine (`db-mtp-engine`)
+
+- **Device Discovery & Hotplug (`manager.rs`):** Enumerates MTP interfaces via `mtp_rs::MtpDevice::list_devices()` and watches arrivals/departures via `watch_devices()`. Charge-only or MIDI USB modes (`class=0x01`) are ignored cleanly.
+- **Canonical Virtual Paths (`path.rs`):** Replaces session-volatile MTP `ObjectHandle` (`u32`) values with canonical `<storage_key>/<segments>` strings (for example `00010001/DCIM/Camera`). Segments are validated against empty names, `.` / `..`, backslashes, control chars, and > 254 UTF-16 code units. Stale handle caches automatically re-resolve in-session.
+- **Serialized Per-Device Access & Transfers (`transfer.rs`, `paste.rs`):** Serializes MTP command frames per device while streaming uploads/downloads in `256 KiB` chunks and tracking recursive paste batches.
+
+## 2. Background Service (`droidbridge`)
+
+Running `droidbridge serve [--data <dir>] [--downloads <dir>]` binds a TCP listener to `127.0.0.1:0`, writes `rpc.json` (`port`, 64-hex `token`, `pid`, `version`), loads `options.json`, and serves `POST /jsonrpc` (`4 MiB` max control body). On `db.shutdown`, `SIGINT`, or `SIGTERM`, `host::remove_rpc_file_if_ours` deletes `rpc.json` only if the stored `pid` matches the exiting daemon.
+
+### Implemented JSON-RPC 2.0 Methods
+
+| Category | Methods |
+| :--- | :--- |
+| **Service & Options** | `system.listMethods`, `db.getVersion`, `db.getState`, `db.getOptions`, `db.setOptions`, `db.shutdown` |
+| **Devices & Storage** | `db.listDevices`, `db.getDevice`, `db.refreshDevices`, `db.connect`, `db.disconnect`, `db.listStorages` |
+| **Filesystem** | `db.list`, `db.stat`, `db.createDirectory`, `db.rename`, `db.delete` |
+| **Transfers & Paste** | `db.upload`, `db.download`, `db.probeConflicts`, `db.paste`, `db.retryTransfer`, `db.getTransfer`, `db.listTransfers`, `db.cancelTransfer`, `db.clearFinishedTransfers` |
+
+### Error Code Mapping (`rpc.rs`)
+
+- `-32001`: Unauthorized (missing or mismatched constant-time bearer token)
+- `-32010`: Device not found
+- `-32011`: Device locked / zero storages exposed (`LockedOrNoStorage`)
+- `-32012`: Exclusive USB interface contention (`ExclusiveAccess`)
+- `-32013`: Device disconnected (`Disconnected` / `DeviceReset`)
+- `-32020` – `-32023`: Not found, already exists, access denied, or storage full
+- `-32030`: Transfer not found
+- `-32040`: General MTP protocol error
+
+## 3. Desktop UI (`droidbridge-window`)
+
+Built with `rf-gpui` / `rf-ui`, CoreText (`font-kit`), `WindowBackgroundAppearance::Blurred` frosted glass, and `look.json` hot-reading (`--theme`, `--lang`, `--settings`, `--device <id>`). When quit cleanly in standalone mode, `on_app_quit` calls `db.shutdown` so USB interfaces are released immediately.

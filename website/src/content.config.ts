@@ -1,0 +1,16 @@
+import { defineCollection, z } from 'astro:content';
+import { glob } from 'astro/loaders';
+
+const docs = defineCollection({
+  loader: glob({ pattern: '**/*.mdx', base: './src/content/docs' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    section: z.enum(['Start Here', 'Using DroidBridge', 'Integrations & Internals', 'Reference']),
+    order: z.number(),
+    keywords: z.array(z.string()).default([]),
+    updatedAt: z.string().default('2026-12-28'),
+  }),
+});
+
+export const collections = { docs };

@@ -1,0 +1,52 @@
+---
+title: Installation
+description: Install DroidBridge v0.1.1 via macOS DMG installer or RustyFiles custom feed, handle Gatekeeper prompts, and uninstall safely.
+section: Start Here
+order: 2
+keywords: [install, DMG, Gatekeeper, Open Anyway, SHA256SUMS, uninstall]
+---
+
+Choose either the standalone `.dmg` installer or the RustyFiles add-on workflow. Both ship identical `droidbridge` and `droidbridge-window` binaries built by GitHub Actions.
+
+## Standalone macOS DMG Installer
+
+1. Download the image for your Mac from the [Download page](/download/):
+   - Apple Silicon (`M1`/`M2`/`M3`/`M4`+): `DroidBridge-arm64.dmg`
+   - Intel (`x86_64`): `DroidBridge-x86_64.dmg`
+2. Verify the SHA-256 digest against `SHA256SUMS`:
+
+```sh
+shasum -a 256 -c SHA256SUMS --ignore-missing
+```
+
+3. Open the downloaded `.dmg` and drag **DroidBridge.app** onto the **Applications** shortcut, then eject the disk image.
+
+### Handling macOS Gatekeeper (Unsigned Builds)
+
+Community builds (`v0.1.1`) are **ad-hoc signed** (`codesign --force --sign -`) and do not include an Apple Developer ID notarization ticket yet. macOS will display an "unidentified developer" warning on the first launch of a downloaded `.dmg`:
+
+1. Confirm the file matches `SHA256SUMS`.
+2. Open **Applications**, **Control-click (or Right-click) `DroidBridge.app` → Open**, and click **Open**.
+3. On newer macOS releases where Right-click → Open directs you to settings, click **Done**, open **System Settings → Privacy & Security**, scroll to **DroidBridge**, and click **Open Anyway**.
+
+> Never run `spctl --master-disable`. Per-app authorization preserves macOS system-wide Gatekeeper protections.
+
+## Installing as a RustyFiles Add-on (Custom Feed)
+
+Before upstream marketplace PR [#7316](https://github.com/gelenmedya/rustyfiles/pull/7316) is merged, you can install DroidBridge directly through **RustyFiles → Settings → Add-ons** using `RF_ADDONS_MANIFEST`:
+
+```sh
+RF_ADDONS_MANIFEST="https://raw.githubusercontent.com/altafpasha/droidbridge/main/addon/addons.json" \
+  open -n /Applications/rustyfiles.app
+```
+
+RustyFiles verifies the downloaded `.zip` SHA-256 digest and extracts `DroidBridge.app` under:
+
+`~/Library/Application Support/rustyfiles/addons/droidbridge/0.1.1/`
+
+## User Data & Uninstalling
+
+DroidBridge does **not** install kernel extensions, LaunchAgents, or privileged helpers.
+
+- **Standalone DMG uninstall:** Quit DroidBridge (stopping its background `droidbridge serve` daemon and removing `rpc.json`), move `/Applications/DroidBridge.app` to Trash, and optionally remove `~/Library/Application Support/DroidBridge`.
+- **RustyFiles add-on uninstall:** Click **Remove** inside **RustyFiles → Settings → Add-ons**. Removal runs `droidbridge --uninstall` (`uninstalled`), stops the running monitor/daemon, deletes only `~/Library/Application Support/rustyfiles/addons/droidbridge/`, and preserves user configuration files in `~/Library/Application Support/rustyfiles/droidbridge/`.

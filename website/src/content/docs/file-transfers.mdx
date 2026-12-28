@@ -1,0 +1,42 @@
+---
+title: File Transfers
+description: Upload, download, recursive folder Copy/Cut/Paste, conflict resolution dialogs, 256 KiB streaming, and cancellation safety.
+section: Using DroidBridge
+order: 4
+keywords: [upload, download, Copy Paste, Cut, conflict resolution, streaming, cancellation]
+---
+
+All transfers between macOS and Android run through `db-mtp-engine`'s unified streaming transfer pipeline—whether initiated via right-click **Copy/Cut/Paste**, drag-and-drop, keyboard shortcuts, or toolbar actions.
+
+## Supported Transfer Directions
+
+- **Android → Mac:** Downloads individual files, multi-selections, or entire directory trees cleanly to a chosen Mac folder while preserving structure and filenames.
+- **Mac → Android:** Uploads files, nested directories, and empty directories into any writable Android MTP destination.
+- **Android ↔ Android / Local ↔ Local:** Supported uniformly by the application clipboard and `db.paste` planner across source and destination transports.
+
+## Streaming Architecture & `.dbpart` Safety
+
+- Transfers read and write in **`256 KiB` (`STREAM_CHUNK_BYTES`) chunks**, keeping RAM consumption flat even for multi-gigabyte videos or backups.
+- Downloads write first into hidden `.dbpart` staging files (`<dest>/.<name>.dbpart.<tx_id>`) and rename atomically only upon completion.
+- Cancelling a transfer (`db.cancelTransfer`) or hitting a USB error immediately aborts streaming and removes incomplete `.dbpart` staging files.
+
+## Recursive Folders & Cut Safety
+
+When copying or cutting nested folders via `db.paste`:
+
+1. **Pre-flight conflict scan (`db.probeConflicts`):** Checks destination paths before writing so collisions are caught early.
+2. **Directory tree creation:** Recreates nested folders and empty folders accurately on the target filesystem.
+3. **Byte-count & completion verification:** For **Cut** operations (`cut: true`), DroidBridge deletes the source file or folder **only after** the destination transfer completes cleanly and passes verification. If deletion fails, DroidBridge preserves an error/warning noting the item was copied but not removed from source. Cancelling or failing mid-transfer leaves all source files intact.
+
+## Filename Conflict Policies
+
+When a destination already contains an item with the same name, the UI prompts with four explicit choices:
+
+- **Replace:** Overwrites the destination item (`ConflictPolicy::Overwrite`).
+- **Keep Both:** Allocates a unique suffixed name such as `photo (1).jpg` (`ConflictPolicy::Rename`) and updates the transfer record's resolved path so UI/clients know the saved location.
+- **Skip:** Leaves the existing file untouched (`ConflictPolicy::Skip`).
+- **Cancel:** Aborts the pending paste batch.
+
+## Transfer Monitoring Queue
+
+The expandable Transfer Queue drawer (and Status Center inside patched RustyFiles) shows each job's filename, direction, source and destination, total size, bytes transferred, live throughput (`Rate` / `ETA`), status (`queued`, `running`, `completed`, `cancelled`, `failed`), and inline **Cancel**, **Retry**, or **Clear Finished** actions.

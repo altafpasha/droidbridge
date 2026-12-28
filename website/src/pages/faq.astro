@@ -1,0 +1,75 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../data/site';
+
+const faqs = [
+  {
+    q: 'Does DroidBridge use ADB, root access, or an Android companion APK?',
+    a: 'No. DroidBridge communicates purely over standard USB Media Transfer Protocol (MTP) implemented in Rust (db-mtp-engine over mtp-rs and nusb). You do not need to enable Developer Options, USB Debugging, or install anything on your phone.',
+  },
+  {
+    q: 'Does DroidBridge support Wi-Fi or wireless file transfer?',
+    a: 'Not yet. v0.1.1 focuses exclusively on USB MTP reliability. Optional Wi-Fi / LAN transfer is on the post-USB roadmap and will only be added once multi-OEM USB stability is verified.',
+  },
+  {
+    q: 'Why does macOS show an "unidentified developer" warning on first launch?',
+    a: 'Current community releases are ad-hoc signed without an Apple Developer ID notarization certificate. Verify your download against SHA256SUMS, drag DroidBridge.app to /Applications, then Right-click → Open (or click Open Anyway under System Settings → Privacy & Security).',
+  },
+  {
+    q: 'Why does DroidBridge say another app holds exclusive USB access?',
+    a: 'macOS permits only one user-space process at a time to claim an MTP interface. Quit conflicting apps such as Photos, Image Capture, Android File Transfer, OpenMTP, or MacDroid (and ptpcamerad if active), then click Refresh.',
+  },
+  {
+    q: 'Which Android hardware and Mac CPUs have been tested?',
+    a: 'Apple Silicon (arm64) binaries and DMGs have been physically tested on macOS with a OnePlus 13R (78bb1215) in USB MTP mode. Intel (x86_64) binaries and DMGs are built cleanly in GitHub Actions macOS-15 Intel runners and checked structurally, though Intel Mac runtime hardware testing has not been performed yet.',
+  },
+  {
+    q: 'How is DroidBridge related to RustyFiles?',
+    a: 'DroidBridge can run completely standalone as DroidBridge.app, or be installed as an experimental RustyFiles add-on. When hosted by RustyFiles, both share one background daemon cleanly via host.json so USB interfaces do not contend. Marketplace PR (#7316) and native host integration PR (#7290) are currently open upstream on gelenmedya/rustyfiles.',
+  },
+  {
+    q: 'Does DroidBridge upload telemetry or inspect my files?',
+    a: 'No. DroidBridge has zero telemetry, zero cloud accounts, zero update phone-home calls, and binds its local RPC daemon strictly to 127.0.0.1 with 0600 rpc.json bearer authentication.',
+  },
+  {
+    q: 'How do I uninstall DroidBridge without losing personal data?',
+    a: 'Quit DroidBridge (which automatically shuts down the daemon and removes rpc.json), move /Applications/DroidBridge.app to Trash, or click Remove in RustyFiles Settings → Add-ons. User preferences remain safely inside ~/Library/Application Support/DroidBridge unless you delete that folder manually.',
+  },
+];
+
+const breadcrumbs = [
+  { name: 'Home', url: '/' },
+  { name: 'FAQ', url: '/faq/' },
+];
+---
+
+<BaseLayout
+  title="FAQ"
+  description="Frequently asked questions about DroidBridge on macOS: USB MTP vs ADB, Gatekeeper, ExclusiveAccess, RustyFiles add-on status, and privacy."
+  path="/faq/"
+  breadcrumbs={breadcrumbs}
+>
+  <section class="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+    <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">Support</p>
+    <h1 class="mt-2 font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--text)]">
+      Frequently Asked Questions
+    </h1>
+    <p class="mt-3 text-base text-[var(--text-secondary)]">
+      Clear answers grounded in DroidBridge&apos;s actual implementation. Need more depth? Browse the <a href="/docs/" class="text-[var(--accent-text)] underline">documentation</a> or open an issue on <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer" class="text-[var(--accent-text)] underline">GitHub</a>.
+    </p>
+
+    <div class="mt-10 space-y-4">
+      {faqs.map((item) => (
+        <details class="card-surface group rounded-2xl p-5 open:border-[var(--accent-border)]">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold text-[var(--text)]">
+            <span>{item.q}</span>
+            <span class="shrink-0 text-lg text-[var(--accent-text)] transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)] border-t border-[var(--border)] pt-3">
+            {item.a}
+          </p>
+        </details>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

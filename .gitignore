@@ -6,3 +6,6 @@ build/
 
 __pycache__/
 *.pyc
+website/node_modules/
+website/dist/
+website/.astro/
