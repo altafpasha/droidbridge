@@ -1,0 +1,1786 @@
+diff --git a/macos/Sources/RustyFiles/Addons.swift b/macos/Sources/RustyFiles/Addons.swift
+index 4bc2eb7..be98990 100644
+--- a/macos/Sources/RustyFiles/Addons.swift
++++ b/macos/Sources/RustyFiles/Addons.swift
+@@ -138,6 +138,7 @@ enum Addons {
+         try record.write(to: dir.appendingPathComponent("installed.json"), options: .atomic)
+         // HyperDownload: its host settings and the browsers' manifests point at the new program
+         if info.id == HyperDownload.id { HyperDownload.registerBrowserHost() }
++        if info.id == DroidBridge.id { Task { @MainActor in DroidBridge.startMonitor() } }
+         // older versions go once the new one is in use
+         for old in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where old != info.version && old != "installed.json" {
+             try? fm.removeItem(at: dir.appendingPathComponent(old))
+@@ -146,6 +147,7 @@ enum Addons {
+ 
+     static func remove(_ id: String) {
+         if id == HyperDownload.id { HyperDownload.unregisterBrowserHost() }
++        if id == DroidBridge.id { Task { @MainActor in DroidBridge.stopMonitor() } }
+         try? FileManager.default.removeItem(at: root.appendingPathComponent(id, isDirectory: true))
+     }
+ 
+diff --git a/macos/Sources/RustyFiles/AddonsPage.swift b/macos/Sources/RustyFiles/AddonsPage.swift
+index a87530d..3023b30 100644
+--- a/macos/Sources/RustyFiles/AddonsPage.swift
++++ b/macos/Sources/RustyFiles/AddonsPage.swift
+@@ -80,11 +80,18 @@ enum AddonsPage {
+             }
+             buttons.append((String(localized: "Source"), { if let u = URL(string: info.source) { NSWorkspace.shared.open(u) } }))
+             let state = have.map { String(localized: "Version \($0.version) installed") } ?? String(localized: "Not installed")
++            let extra: String
++            if info.id == HyperDownload.id {
++                extra = " · " + String(localized: "Downloads with many connections, resumes where it stopped, torrents and magnet links. \"Download from a link…\" in a folder's menu.")
++            } else if info.id == DroidBridge.id {
++                extra = " · " + String(localized: "Browse Android phone storage and transfer files over USB using MTP.")
++            } else {
++                extra = ""
++            }
+             rows.append(.card(
+                 title: info.name,
+-                detail: "\(state) · \(info.license)" + (info.id == HyperDownload.id
+-                    ? " · " + String(localized: "Downloads with many connections, resumes where it stopped, torrents and magnet links. \"Download from a link…\" in a folder's menu.") : ""),
+-                icon: "download", control: .buttons(buttons)))
++                detail: "\(state) · \(info.license)\(extra)",
++                icon: info.id == DroidBridge.id ? "usb" : "download", control: .buttons(buttons)))
+         }
+         // HyperDownload's downloads (the Windows app's Downloads page, in short)
+         let history = DownloadsHistory.all
+diff --git a/macos/Sources/RustyFiles/AppDelegate.swift b/macos/Sources/RustyFiles/AppDelegate.swift
+index 9180ae4..5b236a2 100644
+--- a/macos/Sources/RustyFiles/AppDelegate.swift
++++ b/macos/Sources/RustyFiles/AppDelegate.swift
+@@ -16,8 +16,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         Support.countStart()
+         StateAPI.apply()
+         AppIcon.apply()
+-        // HyperDownload's browser host follows the installed program (and a browser installed since)
+-        if ProcessInfo.processInfo.environment["RF_SELFTEST"] == nil { DispatchQueue.global(qos: .utility).async { HyperDownload.registerBrowserHost() } }
++        if ProcessInfo.processInfo.environment["RF_SELFTEST"] == nil {
++            DispatchQueue.global(qos: .utility).async {
++                HyperDownload.registerBrowserHost()
++                DroidBridge.registerHost()
++            }
++            if DroidBridge.isInstalled { DroidBridge.startMonitor() }
++        }
+         GlobalHotKey.apply()
+         Shortcuts.installMouseMonitor()
+         MountWatcher.start()
+@@ -208,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+     func applicationWillTerminate(_ notification: Notification) {
+         saveSession()
+         FerryService.shared.stop()
++        DroidBridge.shutdownIfRunning()
+     }
+ 
+     // MARK: sessions (General › When rustyfiles starts)
+diff --git a/macos/Sources/RustyFiles/BrowserWindowController.swift b/macos/Sources/RustyFiles/BrowserWindowController.swift
+index b3d2de0..44a4f2e 100644
+--- a/macos/Sources/RustyFiles/BrowserWindowController.swift
++++ b/macos/Sources/RustyFiles/BrowserWindowController.swift
+@@ -69,8 +69,9 @@ final class BrowserTab {
+     var isHome: Bool { url == Self.homeURL }
+     var isDownloads: Bool { url == Self.downloadsURL }
+     var isRecents: Bool { url == Self.recentsURL }
++    var droidBridgeTarget: DroidBridge.Target? { DroidBridge.parseURL(url) }
+     /// A page of the app's own rather than a folder.
+-    var isPage: Bool { isSettings || isHome || isDownloads || diskRoot != nil }
++    var isPage: Bool { isSettings || isHome || isDownloads || diskRoot != nil || droidBridgeTarget != nil }
+     /// A tag's results (rustyfiles:tag/<name>): the files that have it, from anywhere.
+     var tagName: String? { TagStore.name(of: url) }
+     /// A Finder smart folder shown here (rustyfiles:smart/<file>).
+@@ -113,6 +114,10 @@ final class BrowserTab {
+         if isSettings { return TabInfo(title: String(localized: "Settings"), icon: "settings") }
+         if isHome { return TabInfo(title: String(localized: "Home"), icon: "house") }
+         if isDownloads { return TabInfo(title: "HyperDownload", icon: "download") }
++        if let db = droidBridgeTarget {
++            let name = DroidBridge.devices.first(where: { $0.id == db.deviceId })?.name ?? String(localized: "Android")
++            return TabInfo(title: name, icon: "usb")
++        }
+         if isRecents { return TabInfo(title: String(localized: "Recents"), icon: "clock") }
+         if let tag = tagName { return TabInfo(title: tag, icon: "tag") }
+         if let s = smartFolder { return TabInfo(title: s.deletingPathExtension().lastPathComponent, icon: "folder-search") }
+@@ -725,6 +730,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
+             l.showHome()
+         } else if t.isDownloads {
+             l.showDownloads()
++        } else if let db = t.droidBridgeTarget {
++            l.showDroidBridge(db)
+         } else if let root = t.diskRoot {
+             t.disk = l.showDiskUsage(root, scan: t.disk) { [weak t] scan in t?.disk = scan }
+         } else if let folder = t.folder {
+@@ -1567,13 +1574,24 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
+         if dual && AppSettings.dualPanePaths { root.needsLayout = true }
+         navBar.back.isEnabled = !tab.back.isEmpty
+         navBar.forward.isEnabled = !tab.forward.isEmpty
+-        navBar.up.isEnabled = !tab.isHome && (tab.isSettings || tab.isDownloads || tab.isRecents || tab.tagName != nil || tab.smartFolder != nil || tab.searchSpec != nil || tab.diskRoot != nil || tab.url.path != "/")
++        navBar.up.isEnabled = !tab.isHome && (tab.isSettings || tab.isDownloads || tab.isRecents || tab.droidBridgeTarget != nil || tab.tagName != nil || tab.smartFolder != nil || tab.searchSpec != nil || tab.diskRoot != nil || tab.url.path != "/")
+         if tab.isSettings {
+             navBar.omnibar.breadcrumb.segments = [BreadcrumbView.Segment(title: String(localized: "Settings"), url: BrowserTab.settingsURL)]
+         } else if tab.isHome {
+             navBar.omnibar.breadcrumb.segments = [BreadcrumbView.Segment(title: String(localized: "Home"), url: BrowserTab.homeURL)]
+         } else if tab.isDownloads {
+             navBar.omnibar.breadcrumb.segments = [BreadcrumbView.Segment(title: "HyperDownload", url: BrowserTab.downloadsURL)]
++        } else if let db = tab.droidBridgeTarget {
++            let devName = DroidBridge.devices.first(where: { $0.id == db.deviceId })?.name ?? String(localized: "Android")
++            var segs = [BreadcrumbView.Segment(title: devName, url: DroidBridge.tabURL(deviceId: db.deviceId))]
++            if let p = db.path, !p.isEmpty {
++                var acc = ""
++                for part in p.split(separator: "/").map(String.init) {
++                    acc += "/" + part
++                    segs.append(BreadcrumbView.Segment(title: part, url: DroidBridge.tabURL(deviceId: db.deviceId, path: acc)))
++                }
++            }
++            navBar.omnibar.breadcrumb.segments = segs
+         } else if tab.isRecents {
+             navBar.omnibar.breadcrumb.segments = [BreadcrumbView.Segment(title: String(localized: "Recents"), url: BrowserTab.recentsURL)]
+         } else if let tag = tab.tagName {
+@@ -1663,6 +1681,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
+     func goUp(_ sender: Any?, alwaysSelecting: Bool) {
+         // Settings goes up to Home, as on Windows
+         if tab.isSettings || tab.isDownloads { return goHome(sender) }
++        if let db = tab.droidBridgeTarget {
++            if let p = db.path, let slash = p.lastIndex(of: "/"), slash > p.startIndex {
++                return navigate(to: DroidBridge.tabURL(deviceId: db.deviceId, path: String(p[..<slash])))
++            }
++            return goHome(sender)
++        }
+         if tab.isHome { return }
+         if tab.isRecents || tab.tagName != nil { return goHome(sender) }
+         if let s = tab.smartFolder { return navigate(to: s.deletingLastPathComponent(), selecting: s.lastPathComponent) }
+@@ -1691,9 +1715,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
+ 
+     @objc func refresh(_ sender: Any?) {
+         if tab.isHome { return list.reloadHome() }
++        if tab.droidBridgeTarget != nil { return list.reloadDroidBridge() }
+         reload()
+     }
+-    @objc func openSelection(_ sender: Any?) { list.openSelected() }
++    @objc func openSelection(_ sender: Any?) {
++        if let dbv = list.activeDroidBridgeView {
++            dbv.openSelection()
++            return
++        }
++        list.openSelected()
++    }
+     @objc func showPackageContents(_ sender: Any?) {
+         if let url = list.selectedPackageURL { navigate(to: url) }
+     }
+@@ -1804,7 +1835,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
+     @objc func showGallery(_ sender: Any?) { list.setViewMode(.gallery) }
+ 
+     /// Properties of the selection, or of the folder shown when nothing is selected (⌘I).
+-    @objc func showProperties(_ sender: Any?) { list.showProperties() }
++    @objc func showProperties(_ sender: Any?) {
++        if let dbv = list.activeDroidBridgeView {
++            dbv.showInfoSelected()
++            return
++        }
++        list.showProperties()
++    }
+     @objc func makeAlias(_ sender: Any?) { list.makeAliasSelected() }
+     @objc func ejectCurrentVolume(_ sender: Any?) { if let vol = ejectableVolume() { eject(vol) } }
+ 
+@@ -1830,6 +1867,22 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
+     }
+ 
+     func validateMenuItem(_ item: NSMenuItem) -> Bool {
++        if let dbv = list.activeDroidBridgeView {
++            let hasSel = !dbv.selectedEntries.isEmpty
++            switch item.action {
++            case #selector(goBack(_:)): return !tab.back.isEmpty
++            case #selector(goForward(_:)): return !tab.forward.isEmpty
++            case #selector(goUp(_:)): return dbv.hasActiveDirectory
++            case #selector(openSelection(_:)): return dbv.selectedEntries.count == 1
++            case #selector(BrowserWindowController.copy(_:) as (BrowserWindowController) -> (Any?) -> Void): return hasSel
++            case #selector(cut(_:)), #selector(moveToTrash(_:)): return hasSel && dbv.canDeleteSelection
++            case #selector(rename(_:)): return dbv.canRenameSelection
++            case #selector(paste(_:)), #selector(moveItemsHere(_:)): return dbv.canPasteHere
++            case #selector(newFolder(_:)): return dbv.canCreateFolderHere
++            case #selector(showProperties(_:)): return dbv.selectedEntries.count == 1
++            default: break
++            }
++        }
+         let selected = !list.selectedNames.isEmpty
+         switch item.action {
+         case #selector(goBack(_:)): return !tab.back.isEmpty
+diff --git a/macos/Sources/RustyFiles/DroidBridge.swift b/macos/Sources/RustyFiles/DroidBridge.swift
+new file mode 100644
+index 0000000..673c3ef
+--- /dev/null
++++ b/macos/Sources/RustyFiles/DroidBridge.swift
+@@ -0,0 +1,585 @@
++import AppKit
++
++extension Notification.Name {
++    static let rfDroidBridgeChanged = Notification.Name("rustyfiles.droidbridgeChanged")
++}
++
++/// rustyfiles' macOS host adapter for DroidBridge (`altafpasha/droidbridge`), the USB MTP
++/// Android file manager add-on. Starts `droidbridge serve --data <dir> --downloads <dir>`,
++/// discovers `rpc.json`, talks loopback JSON-RPC 2.0, exposes connected phones in the sidebar,
++/// and tracks transfers as Status Center cards.
++enum DroidBridge {
++    static let id = "droidbridge"
++
++    static var dataDir: URL {
++        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
++            .appendingPathComponent("rustyfiles", isDirectory: true)
++            .appendingPathComponent("droidbridge", isDirectory: true)
++    }
++
++    static var isInstalled: Bool { Addons.installed(id) != nil }
++
++    struct Device: Codable, Equatable, Sendable {
++        let id: String
++        let name: String
++        let manufacturer: String?
++        let model: String?
++        let serial_number: String?
++        let vendor_id: UInt16
++        let product_id: UInt16
++        let location_id: UInt64
++        let usb_speed: String?
++        let state: String
++        let status_message: String?
++    }
++
++    struct Storage: Codable, Equatable, Sendable {
++        let storage_key: String
++        let storage_id: UInt32
++        let description: String
++        let volume_identifier: String
++        let total_capacity: UInt64
++        let free_space: UInt64
++        let is_writable: Bool
++        let storage_type: String
++        let filesystem_type: String
++    }
++
++    struct DeviceDetails: Codable, Equatable, Sendable {
++        let device: Device
++        let storages: [Storage]
++        let can_upload: Bool
++        let can_delete: Bool
++        let can_rename: Bool
++        let can_create_folder: Bool
++    }
++
++    struct Entry: Codable, Equatable, Sendable {
++        let path: String
++        let storage_key: String
++        let name: String
++        let kind: String
++        let size: UInt64
++        let modified_unix_ms: Int64?
++        let created_unix_ms: Int64?
++        let format_code: UInt16
++        let mime_hint: String?
++
++        var isDir: Bool { kind == "directory" }
++    }
++
++    struct TransferInfo: Codable, Equatable, Sendable {
++        let id: String
++        let device_id: String
++        let direction: String
++        let local_path: String
++        let remote_path: String
++        let filename: String
++        let source_label: String?
++        let destination_label: String?
++        let cut: Bool?
++        let verified: Bool?
++        let source_deleted: Bool?
++        let warning: String?
++        let bytes_transferred: UInt64
++        let total_bytes: UInt64?
++        let speed_bps: UInt64
++        let eta_seconds: UInt64?
++        let state: String
++        let error: String?
++    }
++
++    struct ConflictProbeItem: Codable, Equatable, Sendable {
++        let name: String
++        let source_is_dir: Bool
++        let destination_exists: Bool
++        let destination_is_dir: Bool
++    }
++
++    struct PasteReply: Codable, Equatable, Sendable {
++        let transfers: [TransferInfo]
++        let created_dirs: Int
++        let skipped: Int
++        let warnings: [String]
++    }
++
++    // MARK: - Cross-transport Pasteboard Clipboard
++
++    struct ClipboardEntry: Codable, Equatable, Sendable {
++        let path: String
++        let name: String
++        let isDir: Bool
++        let size: UInt64
++    }
++
++    struct ClipboardPayload: Codable, Equatable, Sendable {
++        let deviceId: String
++        let items: [ClipboardEntry]
++        let cut: Bool
++    }
++
++    private static let pasteboardType = NSPasteboard.PasteboardType("com.rustyfiles.droidbridge.clipboard")
++
++    static func copyToClipboard(_ entries: [Entry], deviceId: String, cut: Bool) {
++        guard !entries.isEmpty else { return }
++        let payload = ClipboardPayload(
++            deviceId: deviceId,
++            items: entries.map { ClipboardEntry(path: $0.path, name: $0.name, isDir: $0.isDir, size: $0.size) },
++            cut: cut
++        )
++        guard let data = try? JSONEncoder().encode(payload) else { return }
++        let pb = NSPasteboard.general
++        pb.clearContents()
++        pb.setData(data, forType: pasteboardType)
++    }
++
++    static func readClipboard() -> ClipboardPayload? {
++        guard let data = NSPasteboard.general.data(forType: pasteboardType) else { return nil }
++        return try? JSONDecoder().decode(ClipboardPayload.self, from: data)
++    }
++
++    static var hasClipboardItems: Bool {
++        NSPasteboard.general.data(forType: pasteboardType) != nil
++    }
++
++    static func clearClipboardIfOwned() {
++        if hasClipboardItems {
++            NSPasteboard.general.clearContents()
++        }
++    }
++
++    static func isCutPath(_ path: String, deviceId: String) -> Bool {
++        guard let payload = readClipboard(), payload.cut, payload.deviceId == deviceId else { return false }
++        return payload.items.contains { $0.path == path }
++    }
++
++    // MARK: - URL routing (`rustyfiles:droidbridge?device=<id>&path=<path>`)
++
++    struct Target: Equatable, Sendable {
++        let deviceId: String
++        let path: String?
++    }
++
++    static func tabURL(deviceId: String, path: String? = nil) -> URL {
++        var c = URLComponents()
++        c.scheme = "rustyfiles"
++        c.path = "droidbridge"
++        var items = [URLQueryItem(name: "device", value: deviceId)]
++        if let path, !path.isEmpty {
++            items.append(URLQueryItem(name: "path", value: path))
++        }
++        c.queryItems = items
++        return c.url!
++    }
++
++    static func parseURL(_ url: URL) -> Target? {
++        guard url.scheme == "rustyfiles",
++            let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
++            c.path == "droidbridge",
++            let dev = c.queryItems?.first(where: { $0.name == "device" })?.value,
++            !dev.isEmpty
++        else { return nil }
++        let path = c.queryItems?.first(where: { $0.name == "path" })?.value
++        return Target(deviceId: dev, path: path)
++    }
++
++    // MARK: - Loopback JSON-RPC Client
++
++    struct Rpc: Sendable {
++        let port: Int
++        let token: String
++
++        func callRaw(_ method: String, _ arg: [String: Any] = [:]) throws -> Data {
++            let body: [String: Any] = [
++                "jsonrpc": "2.0",
++                "id": 1,
++                "method": method,
++                "params": ["token:\(token)", arg],
++            ]
++            var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/jsonrpc")!, timeoutInterval: 20)
++            request.httpMethod = "POST"
++            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
++            request.httpBody = try JSONSerialization.data(withJSONObject: body)
++            let done = DispatchSemaphore(value: 0)
++            nonisolated(unsafe) var answer: Result<Data, Error> = .failure(URLError(.unknown))
++            URLSession.shared.dataTask(with: request) { data, _, error in
++                answer = data.map { .success($0) } ?? .failure(error ?? URLError(.badServerResponse))
++                done.signal()
++            }.resume()
++            done.wait()
++            let data = try answer.get()
++            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
++            if let e = json["error"] as? [String: Any] {
++                throw FileOps.Failure(message: e["message"] as? String ?? "DroidBridge error")
++            }
++            let resultObj = json["result"] ?? NSNull()
++            return try JSONSerialization.data(withJSONObject: resultObj)
++        }
++
++        func call<T: Decodable>(_ method: String, _ arg: [String: Any] = [:], as type: T.Type = T.self) throws -> T {
++            let raw = try callRaw(method, arg)
++            return try JSONDecoder().decode(T.self, from: raw)
++        }
++    }
++
++    private static func readRpc() -> Rpc? {
++        guard let data = try? Data(contentsOf: dataDir.appendingPathComponent("rpc.json")),
++            let v = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
++            let port = v["port"] as? Int,
++            let token = v["token"] as? String
++        else { return nil }
++        return Rpc(port: port, token: token)
++    }
++
++    private static func answers(_ r: Rpc) -> Bool {
++        (try? r.callRaw("db.getVersion")) != nil
++    }
++
++    nonisolated static func running() -> Rpc? {
++        readRpc().flatMap { answers($0) ? $0 : nil }
++    }
++
++    private static let connectLock = NSLock()
++
++    /// Writes `host.json` beside the installed binary so launching `DroidBridge.app` directly
++    /// shares RustyFiles' `dataDir` & `downloads` instead of spawning a second competing daemon.
++    nonisolated static func registerHost() {
++        guard let program = Addons.program(id) else { return }
++        let fm = FileManager.default
++        let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? dataDir
++        let host: [String: Any] = ["data": dataDir.path, "downloads": downloads.path]
++        if let d = try? JSONSerialization.data(withJSONObject: host, options: [.prettyPrinted, .withoutEscapingSlashes]) {
++            try? d.write(to: program.deletingLastPathComponent().appendingPathComponent("host.json"), options: .atomic)
++        }
++    }
++
++    static func connect() throws -> Rpc {
++        connectLock.lock()
++        defer { connectLock.unlock() }
++        registerHost()
++        if let r = readRpc(), answers(r) { return r }
++        guard let program = Addons.program(id) else {
++            throw FileOps.Failure(message: String(localized: "DroidBridge is not installed: Settings › Add-ons installs it."))
++        }
++        let fm = FileManager.default
++        try? fm.createDirectory(at: dataDir, withIntermediateDirectories: true)
++        try? fm.removeItem(at: dataDir.appendingPathComponent("rpc.json"))
++        let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? dataDir
++        let p = Process()
++        p.executableURL = program
++        p.arguments = ["serve", "--data", dataDir.path, "--downloads", downloads.path]
++        p.standardInput = FileHandle.nullDevice
++        let errPipe = Pipe()
++        p.standardOutput = FileHandle.nullDevice
++        p.standardError = errPipe
++        try p.run()
++        let until = Date().addingTimeInterval(15)
++        while Date() < until {
++            if !p.isRunning {
++                let errText = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
++                throw FileOps.Failure(message: "DroidBridge exited early (\(p.terminationStatus)): \(errText.trimmingCharacters(in: .whitespacesAndNewlines))")
++            }
++            if let r = readRpc(), answers(r) {
++                errPipe.fileHandleForReading.closeFile()
++                return r
++            }
++            Thread.sleep(forTimeInterval: 0.15)
++        }
++        errPipe.fileHandleForReading.closeFile()
++        if let r = readRpc() {
++            do {
++                _ = try r.callRaw("db.getVersion")
++                return r
++            } catch {
++                throw FileOps.Failure(message: "DroidBridge RPC failed on port \(r.port): \(error.localizedDescription)")
++            }
++        }
++        throw FileOps.Failure(message: String(localized: "DroidBridge did not start."))
++    }
++
++    nonisolated static func shutdownIfRunning() {
++        if let r = running() {
++            _ = try? r.callRaw("db.shutdown")
++        }
++    }
++
++    // MARK: - Device Monitoring for Sidebar
++
++    @MainActor private(set) static var devices: [Device] = []
++    @MainActor private static var monitorTimer: Timer?
++    @MainActor private static var polling = false
++
++    @MainActor
++    static func startMonitor() {
++        guard isInstalled else {
++            stopMonitor()
++            return
++        }
++        refreshDevicesNow()
++        guard monitorTimer == nil else { return }
++        monitorTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { _ in
++            MainActor.assumeIsolated { refreshDevicesNow() }
++        }
++    }
++
++    @MainActor
++    static func stopMonitor() {
++        monitorTimer?.invalidate()
++        monitorTimer = nil
++        if !devices.isEmpty {
++            devices = []
++            NotificationCenter.default.post(name: .rfDroidBridgeChanged, object: nil)
++        }
++        DispatchQueue.global(qos: .utility).async {
++            DroidBridge.shutdownIfRunning()
++        }
++    }
++
++    @MainActor
++    static func refreshDevicesNow() {
++        guard isInstalled, !polling else { return }
++        polling = true
++        Task.detached(priority: .utility) {
++            let list: [Device] = (try? connect().call("db.refreshDevices", as: [Device].self)) ?? []
++            await MainActor.run {
++                polling = false
++                let visible = list.filter { $0.state != "disconnected" }
++                if visible != devices {
++                    devices = visible
++                    NotificationCenter.default.post(name: .rfDroidBridgeChanged, object: nil)
++                }
++            }
++        }
++    }
++
++    // MARK: - Transfers via Status Center
++
++    @MainActor
++    static func download(deviceId: String, remotePath: String, name: String, into folder: URL, onDone: (@MainActor () -> Void)? = nil) {
++        final class Flag: @unchecked Sendable { var cancelled = false }
++        let flag = Flag()
++        let card = StatusCenter.shared.add(title: String(localized: "Android: Downloading \(name)"), folder: folder, cancel: { flag.cancelled = true })
++        let localTarget = folder.appendingPathComponent(name).path
++        runTransfer(card: card, flag: { flag.cancelled }, start: { rpc in
++            try rpc.call("db.download", [
++                "device_id": deviceId,
++                "remote_path": remotePath,
++                "local_path": localTarget,
++                "conflict_policy": "rename",
++            ], as: TransferInfo.self)
++        }, onDone: onDone)
++    }
++
++    @MainActor
++    static func upload(deviceId: String, localURL: URL, remoteDir: String, onDone: (@MainActor () -> Void)? = nil) {
++        final class Flag: @unchecked Sendable { var cancelled = false }
++        let flag = Flag()
++        let name = localURL.lastPathComponent
++        let card = StatusCenter.shared.add(title: String(localized: "Android: Uploading \(name)"), folder: nil, cancel: { flag.cancelled = true })
++        let remotePath = "\(remoteDir)/\(name)"
++        runTransfer(card: card, flag: { flag.cancelled }, start: { rpc in
++            try rpc.call("db.upload", [
++                "device_id": deviceId,
++                "local_path": localURL.path,
++                "remote_path": remotePath,
++                "conflict_policy": "rename",
++            ], as: TransferInfo.self)
++        }, onDone: onDone)
++    }
++
++    @MainActor
++    static func pasteAndroidClipboard(
++        intoLocalDir destDir: URL,
++        forceMove: Bool = false,
++        window: NSWindow?,
++        onDone: (@MainActor () -> Void)? = nil
++    ) {
++        guard let payload = readClipboard(), !payload.items.isEmpty else { return }
++        let cut = payload.cut || forceMove
++        let wireItems: [[String: Any]] = payload.items.map {
++            ["transport": "android", "device_id": payload.deviceId, "path": $0.path]
++        }
++        let wireDest: [String: Any] = ["transport": "local", "path": destDir.path]
++        paste(
++            items: wireItems,
++            destination: wireDest,
++            destinationLabel: destDir.lastPathComponent,
++            cut: cut,
++            folderForCard: destDir,
++            window: window,
++            onAccepted: {
++                if payload.cut { clearClipboardIfOwned() }
++            },
++            onDone: onDone
++        )
++    }
++
++    @MainActor
++    static func paste(
++        items: [[String: Any]],
++        destination: [String: Any],
++        destinationLabel: String,
++        cut: Bool,
++        folderForCard: URL?,
++        window: NSWindow?,
++        onAccepted: (@MainActor () -> Void)? = nil,
++        onDone: (@MainActor () -> Void)? = nil
++    ) {
++        guard !items.isEmpty else { return }
++        let safeItems = SendableJSON(value: items)
++        let safeDest = SendableJSON(value: destination)
++        Task.detached(priority: .userInitiated) {
++            do {
++                let rpc = try connect()
++                let conflicts = try rpc.call("db.probeConflicts", [
++                    "items": safeItems.value,
++                    "destination": safeDest.value,
++                    "cut": cut,
++                    "conflict_policy": "fail",
++                ], as: [ConflictProbeItem].self)
++
++                var chosenPolicy = "rename"
++                if !conflicts.isEmpty {
++                    let choice = await MainActor.run {
++                        promptConflictChoice(conflicts: conflicts, destinationLabel: destinationLabel, cut: cut)
++                    }
++                    guard let choice else { return }
++                    chosenPolicy = choice
++                }
++
++                await MainActor.run { onAccepted?() }
++
++                let reply = try rpc.call("db.paste", [
++                    "items": safeItems.value,
++                    "destination": safeDest.value,
++                    "cut": cut,
++                    "conflict_policy": chosenPolicy,
++                ], as: PasteReply.self)
++
++                await MainActor.run {
++                    if reply.transfers.isEmpty {
++                        onDone?()
++                        return
++                    }
++                    final class BatchTracker: @unchecked Sendable {
++                        var remaining: Int
++                        let onDone: (@MainActor () -> Void)?
++                        init(count: Int, onDone: (@MainActor () -> Void)?) {
++                            self.remaining = count
++                            self.onDone = onDone
++                        }
++                    }
++                    let tracker = BatchTracker(count: reply.transfers.count, onDone: onDone)
++                    for tx in reply.transfers {
++                        final class Flag: @unchecked Sendable { var cancelled = false }
++                        let flag = Flag()
++                        let verb = (tx.cut == true) ? String(localized: "Moving") : String(localized: "Copying")
++                        let card = StatusCenter.shared.add(
++                            title: "Android: \(verb) \(tx.filename)",
++                            folder: folderForCard,
++                            cancel: { flag.cancelled = true }
++                        )
++                        trackTransfer(card: card, flag: { flag.cancelled }, initialInfo: tx) {
++                            tracker.remaining -= 1
++                            if tracker.remaining <= 0 {
++                                tracker.onDone?()
++                            }
++                        }
++                    }
++                }
++            } catch {
++                let msg = error.localizedDescription
++                await MainActor.run {
++                    let card = StatusCenter.shared.add(title: String(localized: "Android: Paste failed"), folder: folderForCard, cancel: nil)
++                    card.fail(msg)
++                }
++            }
++        }
++    }
++
++    @MainActor
++    private static func promptConflictChoice(conflicts: [ConflictProbeItem], destinationLabel: String, cut: Bool) -> String? {
++        let a = NSAlert()
++        let first = conflicts.first?.name ?? "item"
++        a.messageText = cut ? String(localized: "Move conflict") : String(localized: "Copy conflict")
++        if conflicts.count == 1 {
++            a.informativeText = String(localized: "An item named “\(first)” already exists in \(destinationLabel).")
++        } else {
++            a.informativeText = String(localized: "\(conflicts.count) conflicting items (starting with “\(first)”) already exist in \(destinationLabel).")
++        }
++        a.addButton(withTitle: String(localized: "Replace"))
++        a.addButton(withTitle: String(localized: "Keep Both"))
++        a.addButton(withTitle: String(localized: "Skip"))
++        a.addButton(withTitle: String(localized: "Cancel"))
++        switch a.runModal() {
++        case .alertFirstButtonReturn: return "overwrite"
++        case .alertSecondButtonReturn: return "rename"
++        case .alertThirdButtonReturn: return "skip"
++        default: return nil
++        }
++    }
++
++    @MainActor
++    private static func trackTransfer(
++        card: StatusCenter.Card,
++        flag: @escaping @Sendable () -> Bool,
++        initialInfo: TransferInfo,
++        onDone: (@MainActor () -> Void)?
++    ) {
++        runTransfer(card: card, flag: flag, start: { _ in initialInfo }, onDone: onDone)
++    }
++
++    private struct SendableJSON: @unchecked Sendable {
++        let value: Any
++    }
++
++    @MainActor
++    private static func runTransfer(
++        card: StatusCenter.Card,
++        flag: @escaping @Sendable () -> Bool,
++        start: @escaping @Sendable (Rpc) throws -> TransferInfo,
++        onDone: (@MainActor () -> Void)?
++    ) {
++        Task.detached(priority: .utility) {
++            func onMain(_ body: @escaping @MainActor () -> Void) { DispatchQueue.main.async { MainActor.assumeIsolated(body) } }
++            do {
++                let rpc = try connect()
++                var info = try start(rpc)
++                var cancelSent = false
++                while true {
++                    if flag(), !cancelSent {
++                        cancelSent = true
++                        _ = try? rpc.callRaw("db.cancelTransfer", ["transfer_id": info.id])
++                    }
++                    let doneBytes = info.bytes_transferred
++                    let totalBytes = max(info.total_bytes ?? doneBytes, doneBytes)
++                    onMain { card.update(done: doneBytes, total: totalBytes) }
++
++                    switch info.state {
++                    case "completed":
++                        if let warn = info.warning, !warn.isEmpty {
++                            onMain { card.fail(warn); onDone?() }
++                        } else {
++                            onMain { card.succeed(); onDone?() }
++                        }
++                        return
++                    case "cancelled":
++                        onMain { card.cancelled(); onDone?() }
++                        return
++                    case "failed":
++                        let msg = info.error ?? String(localized: "Transfer failed.")
++                        onMain { card.fail(msg); onDone?() }
++                        return
++                    default:
++                        break
++                    }
++                    try await Task.sleep(for: .milliseconds(250))
++                    info = try rpc.call("db.getTransfer", ["transfer_id": info.id], as: TransferInfo.self)
++                }
++            } catch {
++                let msg = error.localizedDescription
++                onMain { card.fail(msg) }
++            }
++        }
++    }
++}
+diff --git a/macos/Sources/RustyFiles/DroidBridgePage.swift b/macos/Sources/RustyFiles/DroidBridgePage.swift
+new file mode 100644
+index 0000000..2689517
+--- /dev/null
++++ b/macos/Sources/RustyFiles/DroidBridgePage.swift
+@@ -0,0 +1,610 @@
++import AppKit
++
++/// Browsing an Android phone's MTP storage inside a RustyFiles tab (`rustyfiles:droidbridge?...`).
++@MainActor
++final class DroidBridgePageView: FlippedView, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
++    private var target: DroidBridge.Target?
++    private var details: DroidBridge.DeviceDetails?
++    private var storages: [DroidBridge.Storage] = []
++    private var activeStorage: DroidBridge.Storage?
++    private var currentPath = ""
++    private var entries: [DroidBridge.Entry] = []
++    private var statusMessage: String?
++    private var loading = false
++
++    private let upBtn = IconButton(icon: "arrow-up", size: NSSize(width: 28, height: 28), tooltip: String(localized: "Up"))
++    private let refreshBtn = IconButton(icon: "rotate-cw", size: NSSize(width: 28, height: 28), tooltip: String(localized: "Refresh"))
++    private let newFolderBtn = PlainButton(String(localized: "New folder"), action: nil)
++    private let uploadBtn = PlainButton(String(localized: "Upload…"), action: nil)
++    private let openAppBtn = PlainButton(String(localized: "Open DroidBridge"), action: nil)
++    private var storageButtons: [PlainButton] = []
++
++    private let scroll = NSScrollView()
++    private let table = AndroidTableView()
++
++    var onNavigate: ((DroidBridge.Target) -> Void)?
++    var onSelectionChanged: (() -> Void)?
++
++    var selectedEntries: [DroidBridge.Entry] {
++        let rows = table.selectedRowIndexes
++        return rows.compactMap { entries.indices.contains($0) ? entries[$0] : nil }
++    }
++
++    var hasActiveDirectory: Bool { !currentPath.isEmpty }
++    var canWriteHere: Bool { !currentPath.isEmpty && (activeStorage?.is_writable ?? true) }
++    var canPasteHere: Bool { canWriteHere && (Clipboard.hasFiles || DroidBridge.hasClipboardItems) }
++    var canRenameSelection: Bool { selectedEntries.count == 1 && (details?.can_rename ?? true) }
++    var canDeleteSelection: Bool { !selectedEntries.isEmpty && (details?.can_delete ?? true) }
++    var canCreateFolderHere: Bool { !currentPath.isEmpty && (details?.can_create_folder ?? true) }
++
++    override init(frame: NSRect) {
++        super.init(frame: frame)
++        upBtn.action = { [weak self] _ in self?.goUp() }
++        refreshBtn.action = { [weak self] _ in self?.reload() }
++        newFolderBtn.action = { [weak self] in self?.createFolder() }
++        uploadBtn.action = { [weak self] in self?.promptUpload() }
++        openAppBtn.action = { [weak self] in
++            if let devId = self?.target?.deviceId {
++                Addons.open(DroidBridge.id, arguments: ["--device", devId])
++            } else {
++                Addons.open(DroidBridge.id)
++            }
++        }
++
++        let nameCol = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name"))
++        nameCol.title = String(localized: "Name")
++        nameCol.width = 340
++        nameCol.resizingMask = .autoresizingMask
++
++        let sizeCol = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("size"))
++        sizeCol.title = String(localized: "Size")
++        sizeCol.width = 110
++
++        let dateCol = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("date"))
++        dateCol.title = String(localized: "Date modified")
++        dateCol.width = 160
++
++        [nameCol, sizeCol, dateCol].forEach(table.addTableColumn)
++        table.dataSource = self
++        table.delegate = self
++        table.rowHeight = 28
++        table.usesAlternatingRowBackgroundColors = false
++        table.backgroundColor = .clear
++        table.allowsMultipleSelection = true
++        table.target = self
++        table.doubleAction = #selector(rowDoubleClicked)
++        table.onEnter = { [weak self] in self?.openSelection() }
++        table.onDelete = { [weak self] in self?.deleteSelected() }
++
++        let menu = NSMenu()
++        menu.delegate = self
++        table.menu = menu
++
++        scroll.documentView = table
++        scroll.drawsBackground = false
++        scroll.hasVerticalScroller = true
++        registerForDraggedTypes([.fileURL])
++
++        [upBtn, refreshBtn, newFolderBtn, uploadBtn, openAppBtn, scroll].forEach(addSubview)
++    }
++
++    @available(*, unavailable)
++    required init?(coder: NSCoder) { fatalError() }
++
++    func show(_ target: DroidBridge.Target) {
++        let sameDevice = self.target?.deviceId == target.deviceId
++        self.target = target
++        if let p = target.path, !p.isEmpty {
++            currentPath = p
++        } else if !sameDevice {
++            currentPath = ""
++        }
++        reload()
++    }
++
++    func reload() {
++        guard let target else { return }
++        loading = true
++        statusMessage = nil
++        needsDisplay = true
++        let deviceId = target.deviceId
++        let requestedPath = currentPath
++        Task.detached(priority: .userInitiated) {
++            do {
++                let rpc = try DroidBridge.connect()
++                let det = try rpc.call("db.connect", ["device_id": deviceId], as: DroidBridge.DeviceDetails.self)
++                let path: String
++                if !requestedPath.isEmpty {
++                    path = requestedPath
++                } else if let first = det.storages.first {
++                    path = first.storage_key
++                } else {
++                    path = ""
++                }
++                let listed: [DroidBridge.Entry] = path.isEmpty ? [] : try rpc.call("db.list", ["device_id": deviceId, "path": path], as: [DroidBridge.Entry].self)
++                await MainActor.run {
++                    self.loading = false
++                    self.details = det
++                    self.storages = det.storages
++                    self.currentPath = path
++                    self.activeStorage = det.storages.first { path.hasPrefix($0.storage_key) } ?? det.storages.first
++                    self.entries = listed
++                    self.statusMessage = det.device.status_message
++                    self.rebuildStorageButtons()
++                    self.table.reloadData()
++                    self.onSelectionChanged?()
++                    self.needsLayout = true
++                    self.needsDisplay = true
++                }
++            } catch {
++                await MainActor.run {
++                    self.loading = false
++                    self.entries = []
++                    self.statusMessage = error.localizedDescription
++                    self.table.reloadData()
++                    self.onSelectionChanged?()
++                    self.needsDisplay = true
++                }
++            }
++        }
++    }
++
++    private func rebuildStorageButtons() {
++        storageButtons.forEach { $0.removeFromSuperview() }
++        storageButtons = storages.map { s in
++            let b = PlainButton(s.description) { [weak self] in
++                guard let self, let devId = self.target?.deviceId else { return }
++                let dest = DroidBridge.Target(deviceId: devId, path: s.storage_key)
++                if let onNavigate = self.onNavigate {
++                    onNavigate(dest)
++                } else {
++                    self.currentPath = s.storage_key
++                    self.reload()
++                }
++            }
++            addSubview(b)
++            return b
++        }
++    }
++
++    private func goUp() {
++        guard let slash = currentPath.lastIndex(of: "/"), slash > currentPath.startIndex, let devId = target?.deviceId else { return }
++        let parent = String(currentPath[..<slash])
++        let dest = DroidBridge.Target(deviceId: devId, path: parent)
++        if let onNavigate {
++            onNavigate(dest)
++        } else {
++            currentPath = parent
++            reload()
++        }
++    }
++
++    func createFolder() {
++        guard let devId = target?.deviceId, !currentPath.isEmpty else { return }
++        let a = NSAlert()
++        a.messageText = String(localized: "New folder")
++        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
++        a.accessoryView = field
++        a.addButton(withTitle: String(localized: "Create"))
++        a.addButton(withTitle: String(localized: "Cancel"))
++        a.window.initialFirstResponder = field
++        guard a.runModal() == .alertFirstButtonReturn else { return }
++        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !name.isEmpty else { return }
++        let newPath = "\(currentPath)/\(name)"
++        Task.detached(priority: .userInitiated) {
++            do {
++                _ = try DroidBridge.connect().callRaw("db.createDirectory", ["device_id": devId, "path": newPath])
++                await MainActor.run { self.reload() }
++            } catch {
++                await MainActor.run { self.statusMessage = error.localizedDescription; self.needsDisplay = true }
++            }
++        }
++    }
++
++    private func promptUpload() {
++        guard let devId = target?.deviceId, !currentPath.isEmpty else { return }
++        let panel = NSOpenPanel()
++        panel.canChooseFiles = true
++        panel.canChooseDirectories = true
++        panel.allowsMultipleSelection = true
++        guard panel.runModal() == .OK else { return }
++        uploadURLs(panel.urls, intoDevice: devId, remoteDir: currentPath, cut: false)
++    }
++
++    private func uploadURLs(_ urls: [URL], intoDevice devId: String, remoteDir: String, cut: Bool, onAccepted: (@MainActor () -> Void)? = nil) {
++        let items: [[String: Any]] = urls.map { ["transport": "local", "path": $0.path] }
++        let dest: [String: Any] = ["transport": "android", "device_id": devId, "path": remoteDir]
++        let label = activeStorage?.description ?? remoteDir
++        DroidBridge.paste(
++            items: items,
++            destination: dest,
++            destinationLabel: label,
++            cut: cut,
++            folderForCard: nil,
++            window: window,
++            onAccepted: onAccepted,
++            onDone: { [weak self] in self?.reload() }
++        )
++    }
++
++    // MARK: Selection & Context Menu (NSMenuDelegate)
++
++    func tableViewSelectionDidChange(_ notification: Notification) {
++        onSelectionChanged?()
++    }
++
++    func menuNeedsUpdate(_ menu: NSMenu) {
++        menu.removeAllItems()
++        let clicked = table.clickedRow
++        if clicked >= 0 && entries.indices.contains(clicked) {
++            if !table.selectedRowIndexes.contains(clicked) {
++                table.selectRowIndexes(IndexSet(integer: clicked), byExtendingSelection: false)
++            }
++            let sel = selectedEntries
++            let single = sel.count == 1
++            let openTitle = (sel.first?.isDir == false)
++                ? String(localized: "Open / Download")
++                : String(localized: "Open")
++            let openItem = NSMenuItem(title: openTitle, action: #selector(menuOpen), keyEquivalent: "")
++            openItem.target = self
++            openItem.isEnabled = single
++            menu.addItem(openItem)
++
++            let copyItem = NSMenuItem(title: String(localized: "Copy"), action: #selector(copySelection(_:)), keyEquivalent: "c")
++            copyItem.target = self
++            copyItem.isEnabled = !sel.isEmpty
++            menu.addItem(copyItem)
++
++            let cutItem = NSMenuItem(title: String(localized: "Cut"), action: #selector(cutSelection(_:)), keyEquivalent: "x")
++            cutItem.target = self
++            cutItem.isEnabled = !sel.isEmpty && (details?.can_delete ?? true)
++            menu.addItem(cutItem)
++
++            menu.addItem(.separator())
++
++            let renItem = NSMenuItem(title: String(localized: "Rename…"), action: #selector(menuRename), keyEquivalent: "")
++            renItem.target = self
++            renItem.isEnabled = canRenameSelection
++            menu.addItem(renItem)
++
++            let delItem = NSMenuItem(title: String(localized: "Delete…"), action: #selector(menuDelete), keyEquivalent: "")
++            delItem.target = self
++            delItem.isEnabled = canDeleteSelection
++            menu.addItem(delItem)
++
++            menu.addItem(.separator())
++
++            let infoItem = NSMenuItem(title: String(localized: "Get Info"), action: #selector(menuGetInfo), keyEquivalent: "")
++            infoItem.target = self
++            infoItem.isEnabled = single
++            menu.addItem(infoItem)
++
++            let selAllItem = NSMenuItem(title: String(localized: "Select All"), action: #selector(selectAllRows(_:)), keyEquivalent: "a")
++            selAllItem.target = self
++            selAllItem.isEnabled = !entries.isEmpty
++            menu.addItem(selAllItem)
++        } else {
++            let pasteItem = NSMenuItem(title: String(localized: "Paste"), action: #selector(menuPaste), keyEquivalent: "v")
++            pasteItem.target = self
++            pasteItem.isEnabled = canPasteHere
++            menu.addItem(pasteItem)
++
++            let nfItem = NSMenuItem(title: String(localized: "New Folder"), action: #selector(menuNewFolder), keyEquivalent: "")
++            nfItem.target = self
++            nfItem.isEnabled = canCreateFolderHere
++            menu.addItem(nfItem)
++
++            let refItem = NSMenuItem(title: String(localized: "Refresh"), action: #selector(menuRefresh), keyEquivalent: "r")
++            refItem.target = self
++            refItem.isEnabled = target != nil
++            menu.addItem(refItem)
++
++            menu.addItem(.separator())
++
++            let selAllItem = NSMenuItem(title: String(localized: "Select All"), action: #selector(selectAllRows(_:)), keyEquivalent: "a")
++            selAllItem.target = self
++            selAllItem.isEnabled = !entries.isEmpty
++            menu.addItem(selAllItem)
++        }
++    }
++
++    // MARK: Actions (Context Menu, Menu Bar & Keyboard)
++
++    @objc private func rowDoubleClicked() { openSelection() }
++    @objc private func menuOpen() { openSelection() }
++    @objc private func menuPaste() { pasteHere() }
++    @objc private func menuNewFolder() { createFolder() }
++    @objc private func menuRefresh() { reload() }
++    @objc private func menuRename() { beginRenameSelected() }
++    @objc private func menuDelete() { deleteSelected() }
++    @objc private func menuGetInfo() { showInfoSelected() }
++
++    func openSelection() {
++        let sel = selectedEntries
++        guard let devId = target?.deviceId else { return }
++        if sel.count == 1, let entry = sel.first {
++            if entry.isDir {
++                let dest = DroidBridge.Target(deviceId: devId, path: entry.path)
++                if let onNavigate {
++                    onNavigate(dest)
++                } else {
++                    currentPath = entry.path
++                    reload()
++                }
++            } else {
++                let dl = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
++                DroidBridge.download(deviceId: devId, remotePath: entry.path, name: entry.name, into: dl)
++            }
++        }
++    }
++
++    @objc func copySelection(_ sender: Any? = nil) {
++        guard let devId = target?.deviceId else { return }
++        let sel = selectedEntries
++        guard !sel.isEmpty else { return }
++        DroidBridge.copyToClipboard(sel, deviceId: devId, cut: false)
++        table.reloadData()
++        onSelectionChanged?()
++    }
++
++    @objc func cutSelection(_ sender: Any? = nil) {
++        guard let devId = target?.deviceId, (details?.can_delete ?? true) else { return }
++        let sel = selectedEntries
++        guard !sel.isEmpty else { return }
++        DroidBridge.copyToClipboard(sel, deviceId: devId, cut: true)
++        table.reloadData()
++        onSelectionChanged?()
++    }
++
++    func pasteHere(forceMove: Bool = false) {
++        guard let devId = target?.deviceId, canWriteHere else { return }
++        let destDir = currentPath
++        if let (urls, move) = Clipboard.peek() {
++            uploadURLs(urls, intoDevice: devId, remoteDir: destDir, cut: move || forceMove, onAccepted: {
++                if move { Clipboard.consumeCut() }
++            })
++            return
++        }
++        if let payload = DroidBridge.readClipboard(), !payload.items.isEmpty {
++            let cut = payload.cut || forceMove
++            let wireItems: [[String: Any]] = payload.items.map {
++                ["transport": "android", "device_id": payload.deviceId, "path": $0.path]
++            }
++            let wireDest: [String: Any] = ["transport": "android", "device_id": devId, "path": destDir]
++            let label = activeStorage?.description ?? destDir
++            DroidBridge.paste(
++                items: wireItems,
++                destination: wireDest,
++                destinationLabel: label,
++                cut: cut,
++                folderForCard: nil,
++                window: window,
++                onAccepted: {
++                    if payload.cut { DroidBridge.clearClipboardIfOwned() }
++                },
++                onDone: { [weak self] in self?.reload() }
++            )
++        }
++    }
++
++    @objc func selectAllRows(_ sender: Any? = nil) {
++        guard !entries.isEmpty else { return }
++        table.selectRowIndexes(IndexSet(integersIn: 0..<entries.count), byExtendingSelection: false)
++        onSelectionChanged?()
++    }
++
++    func beginRenameSelected() {
++        let sel = selectedEntries
++        guard sel.count == 1, let entry = sel.first, let devId = target?.deviceId else { return }
++        let a = NSAlert()
++        a.messageText = String(localized: "Rename “\(entry.name)”")
++        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
++        field.stringValue = entry.name
++        a.accessoryView = field
++        a.addButton(withTitle: String(localized: "Rename"))
++        a.addButton(withTitle: String(localized: "Cancel"))
++        a.window.initialFirstResponder = field
++        guard a.runModal() == .alertFirstButtonReturn else { return }
++        let next = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !next.isEmpty, next != entry.name else { return }
++        Task.detached(priority: .userInitiated) {
++            do {
++                _ = try DroidBridge.connect().callRaw("db.rename", ["device_id": devId, "path": entry.path, "new_name": next])
++                await MainActor.run { self.reload() }
++            } catch {
++                await MainActor.run { self.statusMessage = error.localizedDescription; self.needsDisplay = true }
++            }
++        }
++    }
++
++    func deleteSelected() {
++        let sel = selectedEntries
++        guard !sel.isEmpty, let devId = target?.deviceId else { return }
++        let a = NSAlert()
++        if sel.count == 1, let first = sel.first {
++            a.messageText = String(localized: "Delete “\(first.name)” from Android device?")
++        } else {
++            a.messageText = String(localized: "Delete \(sel.count) items from Android device?")
++        }
++        a.informativeText = String(localized: "Items deleted over MTP do not go to Trash.")
++        a.alertStyle = .warning
++        a.addButton(withTitle: String(localized: "Delete"))
++        a.addButton(withTitle: String(localized: "Cancel"))
++        guard a.runModal() == .alertFirstButtonReturn else { return }
++        let paths = sel.map(\.path)
++        Task.detached(priority: .userInitiated) {
++            do {
++                let rpc = try DroidBridge.connect()
++                for path in paths {
++                    _ = try rpc.callRaw("db.delete", ["device_id": devId, "path": path])
++                }
++                await MainActor.run { self.reload() }
++            } catch {
++                await MainActor.run { self.statusMessage = error.localizedDescription; self.needsDisplay = true }
++            }
++        }
++    }
++
++    func showInfoSelected() {
++        guard let entry = selectedEntries.first else { return }
++        let a = NSAlert()
++        a.messageText = entry.name
++        let kind = entry.isDir ? String(localized: "Folder") : String(localized: "File")
++        let sizeText = entry.isDir ? "—" : "\(formatSize(bytes: entry.size)) (\(entry.size) bytes)"
++        let dateText = entry.modified_unix_ms.map { ItemDisplay.date($0, style: AppSettings.dateStyle) } ?? "—"
++        let storageName = activeStorage?.description ?? entry.storage_key
++        a.informativeText = """
++        Kind: \(kind)
++        Size: \(sizeText)
++        Modified: \(dateText)
++        Storage: \(storageName)
++        Path: \(entry.path)
++        """
++        a.addButton(withTitle: String(localized: "OK"))
++        a.runModal()
++    }
++
++    // MARK: Drag & Drop Upload (files and folders)
++
++    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
++        canWriteHere ? .copy : []
++    }
++
++    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
++        guard let devId = target?.deviceId, canWriteHere,
++            let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
++            !urls.isEmpty
++        else { return false }
++        uploadURLs(urls, intoDevice: devId, remoteDir: currentPath, cut: false)
++        return true
++    }
++
++    // MARK: Layout & Draw
++
++    override func layout() {
++        super.layout()
++        let barY: CGFloat = 58
++        var x: CGFloat = 20
++        upBtn.isEnabled = currentPath.contains("/")
++        upBtn.frame = NSRect(x: x, y: barY, width: 28, height: 28)
++        x += 34
++        refreshBtn.frame = NSRect(x: x, y: barY, width: 28, height: 28)
++        x += 38
++        for b in storageButtons {
++            let s = b.intrinsicContentSize
++            b.frame = NSRect(x: x, y: barY, width: s.width, height: 28)
++            x += s.width + 6
++        }
++        let openS = openAppBtn.intrinsicContentSize
++        openAppBtn.frame = NSRect(x: bounds.width - 20 - openS.width, y: 16, width: openS.width, height: openS.height)
++        let upS = uploadBtn.intrinsicContentSize
++        uploadBtn.frame = NSRect(x: bounds.width - 20 - upS.width, y: barY, width: upS.width, height: 28)
++        let nfS = newFolderBtn.intrinsicContentSize
++        newFolderBtn.frame = NSRect(x: uploadBtn.frame.minX - 8 - nfS.width, y: barY, width: nfS.width, height: 28)
++
++        let top = statusMessage == nil ? 96 : 124
++        scroll.frame = NSRect(x: 16, y: CGFloat(top), width: max(bounds.width - 32, 0), height: max(bounds.height - CGFloat(top) - 12, 0))
++    }
++
++    override func draw(_ dirtyRect: NSRect) {
++        let p = Palette.of(self)
++        let title = details?.device.name ?? target?.deviceId ?? "Android Device"
++        Draw.icon("usb", in: NSRect(x: 20, y: 16, width: 28, height: 28), size: 20, color: p.accent)
++        Draw.text(title, in: NSRect(x: 56, y: 14, width: bounds.width - 240, height: 22), font: Metrics.textSmMedium, color: p.text)
++        let sub = loading
++            ? String(localized: "Loading storage…")
++            : activeStorage.map { "\($0.description) · \(formatSize(bytes: $0.free_space)) free · \(currentPath)" } ?? currentPath
++        Draw.text(sub, in: NSRect(x: 56, y: 34, width: bounds.width - 240, height: 16), font: Metrics.textXs, color: p.textSecondary)
++        if let msg = statusMessage {
++            Draw.text(msg, in: NSRect(x: 20, y: 94, width: bounds.width - 40, height: 20), font: Metrics.textXs, color: p.danger)
++        }
++    }
++
++    // MARK: NSTableView
++
++    func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
++
++    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
++        let e = entries[row]
++        let p = Palette.of(tableView)
++        let isCut = target.map { DroidBridge.isCutPath(e.path, deviceId: $0.deviceId) } ?? false
++        let id = tableColumn?.identifier.rawValue ?? "name"
++        if id == "name" {
++            let cell = (tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier("name"), owner: nil) as? NSTableCellView)
++                ?? {
++                    let v = NSTableCellView()
++                    v.identifier = NSUserInterfaceItemIdentifier("name")
++                    let img = NSImageView()
++                    img.translatesAutoresizingMaskIntoConstraints = false
++                    img.imageScaling = .scaleProportionallyUpOrDown
++                    let tf = NSTextField(labelWithString: "")
++                    tf.translatesAutoresizingMaskIntoConstraints = false
++                    tf.lineBreakMode = .byTruncatingMiddle
++                    tf.font = Metrics.textSm
++                    v.addSubview(img)
++                    v.addSubview(tf)
++                    v.imageView = img
++                    v.textField = tf
++                    NSLayoutConstraint.activate([
++                        img.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 6),
++                        img.centerYAnchor.constraint(equalTo: v.centerYAnchor),
++                        img.widthAnchor.constraint(equalToConstant: 16),
++                        img.heightAnchor.constraint(equalToConstant: 16),
++                        tf.leadingAnchor.constraint(equalTo: img.trailingAnchor, constant: 8),
++                        tf.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -6),
++                        tf.centerYAnchor.constraint(equalTo: v.centerYAnchor),
++                    ])
++                    return v
++                }()
++            let iconName: String = if e.isDir {
++                "folder"
++            } else {
++                switch e.mime_hint {
++                case "image": "image"
++                case "video": "video"
++                case "audio": "music"
++                default: "file"
++                }
++            }
++            cell.imageView?.image = Icons.named(iconName)
++            cell.imageView?.contentTintColor = e.isDir ? p.accent : p.textSecondary
++            cell.textField?.textColor = p.text
++            cell.textField?.stringValue = e.name
++            cell.alphaValue = isCut ? 0.55 : 1.0
++            return cell
++        }
++        let cell = (tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier(id), owner: nil) as? NSTextField)
++            ?? NSTextField(labelWithString: "")
++        cell.identifier = NSUserInterfaceItemIdentifier(id)
++        cell.lineBreakMode = .byTruncatingMiddle
++        cell.font = Metrics.textSm
++        cell.alphaValue = isCut ? 0.55 : 1.0
++        switch id {
++        case "size":
++            cell.alignment = .right
++            cell.textColor = p.textSecondary
++            cell.stringValue = e.isDir ? "—" : formatSize(bytes: e.size)
++        case "date":
++            cell.alignment = .right
++            cell.textColor = p.textSecondary
++            cell.stringValue = e.modified_unix_ms.map { ItemDisplay.date($0, style: AppSettings.dateStyle) } ?? "—"
++        default:
++            break
++        }
++        return cell
++    }
++}
++
++private final class AndroidTableView: NSTableView {
++    var onEnter: (() -> Void)?
++    var onDelete: (() -> Void)?
++
++    override func keyDown(with event: NSEvent) {
++        switch event.keyCode {
++        case 36, 76: onEnter?() // Return / Enter
++        case 51, 117: onDelete?() // Backspace / Forward Delete
++        default: super.keyDown(with: event)
++        }
++    }
++}
+diff --git a/macos/Sources/RustyFiles/FileListController.swift b/macos/Sources/RustyFiles/FileListController.swift
+index 1731bec..30252fe 100644
+--- a/macos/Sources/RustyFiles/FileListController.swift
++++ b/macos/Sources/RustyFiles/FileListController.swift
+@@ -68,8 +68,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+     private var diskView: DiskUsageView?
+     /// HyperDownload's page.
+     private var downloadsView: DownloadsPageView?
+-    /// A page of the app's own (Settings, Home, Disk usage, HyperDownload) fills the card.
+-    private var pageShown: Bool { [settingsView as NSView?, homeView, diskView, downloadsView].contains { $0.map { !$0.isHidden } ?? false } }
++    /// DroidBridge's Android storage browser page.
++    private var droidBridgeView: DroidBridgePageView?
++    /// A page of the app's own (Settings, Home, Disk usage, HyperDownload, DroidBridge) fills the card.
++    private var pageShown: Bool { [settingsView as NSView?, homeView, diskView, downloadsView, droidBridgeView].contains { $0.map { !$0.isHidden } ?? false } }
+     private let message = NSTextField(wrappingLabelWithString: "")
+     /// A search with nothing found yet: a turning wheel under "Searching…" in the empty list.
+     private let searchSpinner: NSProgressIndicator = {
+@@ -785,6 +787,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+         homeView?.isHidden = true
+         diskView?.isHidden = true
+         downloadsView?.isHidden = true
++        droidBridgeView?.isHidden = true
+         let v = settingsView ?? SettingsView()
+         if settingsView == nil {
+             settingsView = v
+@@ -808,6 +811,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+         settingsView?.isHidden = true
+         diskView?.isHidden = true
+         downloadsView?.isHidden = true
++        droidBridgeView?.isHidden = true
+         let v = homeView ?? HomeView()
+         if homeView == nil {
+             homeView = v
+@@ -837,6 +841,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+         settingsView?.isHidden = true
+         homeView?.isHidden = true
+         diskView?.isHidden = true
++        droidBridgeView?.isHidden = true
+         let v = downloadsView ?? DownloadsPageView()
+         if downloadsView == nil {
+             downloadsView = v
+@@ -850,6 +855,41 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+         selectionChanged()
+     }
+ 
++    /// DroidBridge's Android MTP storage browser fills the card.
++    func showDroidBridge(_ target: DroidBridge.Target) {
++        setLoadingHold(false)
++        selectFirstIn = nil
++        displayedFolder = nil
++        url = nil
++        archive = nil
++        settingsView?.isHidden = true
++        homeView?.isHidden = true
++        diskView?.isHidden = true
++        downloadsView?.isHidden = true
++        let v = droidBridgeView ?? DroidBridgePageView()
++        if droidBridgeView == nil {
++            droidBridgeView = v
++            v.onNavigate = { [weak self] t in
++                self?.onOpenFolder?(DroidBridge.tabURL(deviceId: t.deviceId, path: t.path))
++            }
++            v.onSelectionChanged = { [weak self] in self?.updateCommands() }
++            card.addSubview(v)
++        }
++        v.frame = card.bounds
++        v.isHidden = false
++        v.show(target)
++        hideBrowserViews()
++        hideSidePanes()
++        selectionChanged()
++        updateCommands()
++    }
++
++    var activeDroidBridgeView: DroidBridgePageView? {
++        droidBridgeView.flatMap { $0.isHidden ? nil : $0 }
++    }
++
++    func reloadDroidBridge() { droidBridgeView?.reload() }
++
+     /// The disk usage page for `root` fills the card; returns the walk (the tab keeps it).
+     func showDiskUsage(_ root: URL, scan: DiskScan?, onRescan: @escaping (DiskScan) -> Void) -> DiskScan {
+         setLoadingHold(false)
+@@ -860,6 +900,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+         settingsView?.isHidden = true
+         homeView?.isHidden = true
+         downloadsView?.isHidden = true
++        droidBridgeView?.isHidden = true
+         let v = diskView ?? DiskUsageView()
+         if diskView == nil {
+             diskView = v
+@@ -882,7 +923,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+     var onDiskUsage: ((URL) -> Void)?
+ 
+     private func hideSettings() {
+-        let pages = [settingsView as NSView?, homeView as NSView?, diskView as NSView?, downloadsView as NSView?].compactMap { $0 }.filter { !$0.isHidden }
++        let pages = [settingsView as NSView?, homeView as NSView?, diskView as NSView?, downloadsView as NSView?, droidBridgeView as NSView?].compactMap { $0 }.filter { !$0.isHidden }
+         guard !pages.isEmpty else { return }
+         pages.forEach { $0.isHidden = true }
+         commandBar.isHidden = false
+@@ -1258,6 +1299,25 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+     }
+ 
+     func updateCommands() {
++        if let dbv = activeDroidBridgeView {
++            let selCount = dbv.selectedEntries.count
++            commandBar.cut.isEnabled = selCount > 0 && dbv.canDeleteSelection
++            commandBar.copy.isEnabled = selCount > 0
++            commandBar.rename.isEnabled = dbv.canRenameSelection
++            commandBar.share.isEnabled = false
++            commandBar.delete.isEnabled = dbv.canDeleteSelection
++            commandBar.paste.isEnabled = dbv.canPasteHere
++            commandBar.trashMode = false
++            commandBar.new.isEnabled = dbv.canCreateFolderHere
++            commandBar.ferry.isEnabled = false
++            commandBar.airdrop.isEnabled = false
++            commandBar.properties.isEnabled = selCount == 1
++            commandBar.preview.isEnabled = false
++            commandBar.selectAll.isEnabled = true
++            commandBar.selectNone.isEnabled = selCount > 0
++            commandBar.invertSelection.isEnabled = false
++            return
++        }
+         let any = !selectedRows.isEmpty && folder != nil
+         // an archive is read only here: what is in it can be opened, copied and extracted
+         let writable = folder != nil && (archive == nil || archiveEditable)
+@@ -1406,11 +1466,19 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+     // MARK: file operations
+ 
+     func cutItems() {
++        if let dbv = activeDroidBridgeView {
++            dbv.cutSelection()
++            return
++        }
+         Clipboard.put(selectedURLs, cut: true)
+         updateCommands()
+     }
+ 
+     func copyItems() {
++        if let dbv = activeDroidBridgeView {
++            dbv.copySelection()
++            return
++        }
+         if let archive {
+             return extractSelected(from: archive) { urls in Clipboard.put(urls, cut: false) }
+         }
+@@ -1473,6 +1541,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+ 
+     /// Pastes here, or into `target` (a folder that was right-clicked).
+     func pasteItems(into target: URL? = nil, forceMove: Bool = false) {
++        if let dbv = activeDroidBridgeView, target == nil {
++            dbv.pasteHere(forceMove: forceMove)
++            return
++        }
+         guard let dest = target ?? url else { return }
+         if archive != nil {
+             guard !forceMove else { return }
+@@ -1481,6 +1553,12 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+             if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] { addToArchive(urls) }
+             return
+         }
++        if DroidBridge.hasClipboardItems {
++            DroidBridge.pasteAndroidClipboard(intoLocalDir: dest, forceMove: forceMove, window: card.window) { [weak self] in
++                self?.onRefresh?()
++            }
++            return
++        }
+         guard let (urls, move) = Clipboard.take() else {
+             if !forceMove { pasteAsFile(into: dest) }
+             return
+@@ -1519,10 +1597,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+         }
+     }
+ 
+-    /// Something to paste: files, or text or a picture to make a file of.
++    /// Something to paste: files (local or DroidBridge), or text or a picture to make a file of.
+     static var canPaste: Bool {
+         let pb = NSPasteboard.general
+-        return Clipboard.hasFiles || pb.availableType(from: [.string, .png, .tiff]) != nil
++        return Clipboard.hasFiles || DroidBridge.hasClipboardItems || pb.availableType(from: [.string, .png, .tiff]) != nil
+     }
+ 
+     /// File › Duplicate (⌘D): a copy of each selected item beside it, "name - Copy".
+@@ -1539,6 +1617,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+     }
+ 
+     func newFolder() {
++        if let dbv = activeDroidBridgeView {
++            dbv.createFolder()
++            return
++        }
+         guard let url else { return }
+         run { try FileOps.newFolder(in: url) } done: { [weak self] made in
+             FileUndo.shared.record(.trash([made]), title: String(localized: "New Folder"))
+@@ -1547,6 +1629,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+     }
+ 
+     func trashSelected() {
++        if let dbv = activeDroidBridgeView {
++            dbv.deleteSelected()
++            return
++        }
+         if archive != nil { return deleteFromArchive() }
+         let urls = selectedURLs
+         guard !urls.isEmpty else { return }
+@@ -1737,6 +1823,10 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+     }
+ 
+     func beginRename() {
++        if let dbv = activeDroidBridgeView {
++            dbv.beginRenameSelected()
++            return
++        }
+         // several items: the bulk rename (bulk_rename.rs), as F2 does on Windows
+         if selectedRows.count > 1, archive == nil { return bulkRename() }
+         if archive != nil, !archiveEditable { return }
+@@ -2196,7 +2286,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+         b.quick([
+             ("scissors", String(localized: "Cut (⌘X)"), true, { [weak self] in self?.cutItems() }),
+             ("copy", String(localized: "Copy (⌘C)"), true, { [weak self] in self?.copyItems() }),
+-            ("clipboard-paste", String(localized: "Paste (⌘V)"), Clipboard.hasFiles, { [weak self] in self?.pasteItems(into: singleDir ? urls.first : nil) }),
++            ("clipboard-paste", String(localized: "Paste (⌘V)"), Clipboard.hasFiles || DroidBridge.hasClipboardItems, { [weak self] in self?.pasteItems(into: singleDir ? urls.first : nil) }),
+             ("text-cursor-input", String(localized: "Rename (F2)"), items.count >= 1 && archive == nil, { [weak self] in self?.beginRename() }),
+             ("share-2", String(localized: "Share"), true, { [weak self] in self?.shareSelected() }),
+             ("trash", String(localized: "Move to Trash (⌘⌫)"), true, { [weak self] in self?.trashSelected() }),
+@@ -2395,7 +2485,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
+             return b.done()
+         }
+         b.quick([
+-            ("clipboard-paste", String(localized: "Paste (⌘V)"), Clipboard.hasFiles && folder != nil && !isGathered, { [weak self] in self?.pasteItems() }),
++            ("clipboard-paste", String(localized: "Paste (⌘V)"), (Clipboard.hasFiles || DroidBridge.hasClipboardItems) && folder != nil && !isGathered, { [weak self] in self?.pasteItems() }),
+             ("wrench", String(localized: "Properties (⌘I)"), url != nil, { [weak self] in if let u = self?.url { PropertiesWindow.show([u]) } }),
+         ])
+         b.sub(String(localized: "Layout"), "layout-grid") { m in
+diff --git a/macos/Sources/RustyFiles/FileOps.swift b/macos/Sources/RustyFiles/FileOps.swift
+index b732086..54a22aa 100644
+--- a/macos/Sources/RustyFiles/FileOps.swift
++++ b/macos/Sources/RustyFiles/FileOps.swift
+@@ -192,18 +192,27 @@ enum Clipboard {
+         NSPasteboard.general.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+     }
+ 
+-    /// The files to paste and whether they move. A cut is used up by its paste.
+-    static func take() -> ([URL], Bool)? {
++    static func peek() -> ([URL], Bool)? {
+         let pb = NSPasteboard.general
+         guard let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else {
+             return nil
+         }
+-        let move = cutChangeCount == pb.changeCount
+-        if move {
++        return (urls, cutChangeCount == pb.changeCount)
++    }
++
++    static func consumeCut() {
++        let pb = NSPasteboard.general
++        if cutChangeCount == pb.changeCount {
+             cutChangeCount = nil
+             pb.clearContents()
+             setCut([])
+         }
++    }
++
++    /// The files to paste and whether they move. A cut is used up by its paste.
++    static func take() -> ([URL], Bool)? {
++        guard let (urls, move) = peek() else { return nil }
++        if move { consumeCut() }
+         return (urls, move)
+     }
+ }
+diff --git a/macos/Sources/RustyFiles/SelfTest.swift b/macos/Sources/RustyFiles/SelfTest.swift
+index d414e97..02c6473 100644
+--- a/macos/Sources/RustyFiles/SelfTest.swift
++++ b/macos/Sources/RustyFiles/SelfTest.swift
+@@ -762,7 +762,7 @@ enum SelfTest {
+                             ArchiveDrag.current = nil
+                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                 check(fm.fileExists(atPath: d.appendingPathComponent("inner/note.txt").path), "a folder dragged out of an archive arrives whole")
+-                                unreadable(root) { links(root) { inside(root) { symlinkBadge(root) { dualPaneMove(root) { closedWindowFreed(root) { besideName(root) { replacedPicture(root) { folderAlias(root) { ownFolderIcon(root) { listWheel(root) { hyperSearch(root) { columnsRows(root) { scrollBars(root) { dropOnPicture(root) { dropInGap(root) { showInOpenTab(root) { searchText(root) { foreignDropPromises(root) { finish(root) } } } } } } } } } } } } } } } } } } }
++                                unreadable(root) { links(root) { inside(root) { symlinkBadge(root) { dualPaneMove(root) { closedWindowFreed(root) { besideName(root) { replacedPicture(root) { folderAlias(root) { ownFolderIcon(root) { listWheel(root) { hyperSearch(root) { columnsRows(root) { scrollBars(root) { dropOnPicture(root) { dropInGap(root) { showInOpenTab(root) { searchText(root) { foreignDropPromises(root) { droidbridgeHost(root) { finish(root) } } } } } } } } } } } } } } } } } } } }
+                             }
+                         }
+                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+@@ -2048,6 +2048,50 @@ enum SelfTest {
+         poll()
+     }
+ 
++    private static func droidbridgeHost(_ root: URL, then done: @escaping () -> Void) {
++        guard ProcessInfo.processInfo.environment["RF_ADDONS_MANIFEST"] != nil else {
++            return done()
++        }
++        Task.detached(priority: .userInitiated) {
++            var checks: [(Bool, String)] = []
++            do {
++                let list = try Addons.list()
++                let entry = list.first(where: { $0.id == DroidBridge.id })
++                checks.append((entry != nil, "RF_ADDONS_MANIFEST resolves droidbridge entry"))
++                if let entry {
++                    try Addons.install(entry) { _, _ in }
++                    let appURL = Addons.app(DroidBridge.id)
++                    let progURL = Addons.program(DroidBridge.id)
++                    checks.append((appURL?.lastPathComponent == "DroidBridge.app" && progURL != nil, "Addons.install unpacks DroidBridge.app and records executable"))
++                    let rpc = try DroidBridge.connect()
++                    let verData = try rpc.callRaw("db.getVersion")
++                    let ver = try JSONSerialization.jsonObject(with: verData) as? [String: Any]
++                    checks.append(((ver?["version"] as? String) == entry.version, "DroidBridge daemon responds to authenticated db.getVersion"))
++                    let stateData = try rpc.callRaw("db.getState")
++                    let state = try JSONSerialization.jsonObject(with: stateData) as? [String: Any]
++                    checks.append(((state?["version"] as? String) == entry.version && state?["devices"] != nil, "DroidBridge daemon responds to authenticated db.getState"))
++                    _ = try rpc.call("db.listDevices", as: [DroidBridge.Device].self)
++                    checks.append((true, "DroidBridge daemon responds to authenticated db.listDevices"))
++                }
++            } catch {
++                checks.append((false, "DroidBridge host install/RPC threw: \(error.localizedDescription)"))
++            }
++            await MainActor.run {
++                for (ok, msg) in checks { check(ok, msg) }
++                let deep = DroidBridge.tabURL(deviceId: "dev-1", path: "/Internal shared storage/DCIM")
++                let parsed = DroidBridge.parseURL(deep)
++                let tab = BrowserTab(url: deep)
++                check(parsed?.deviceId == "dev-1" && parsed?.path == "/Internal shared storage/DCIM", "DroidBridge.parseURL extracts device and path")
++                check(tab.isPage && tab.droidBridgeTarget?.deviceId == "dev-1", "BrowserTab recognizes DroidBridge URL as host page")
++                check(SidebarView.norm(deep) == DroidBridge.tabURL(deviceId: "dev-1"), "SidebarView.norm maps subfolders onto the device row")
++                DroidBridge.shutdownIfRunning()
++                Addons.remove(DroidBridge.id)
++                check(!DroidBridge.isInstalled, "Addons.remove uninstalls DroidBridge cleanly")
++                done()
++            }
++        }
++    }
++
+     private static func pump(until ready: () -> Bool, seconds: TimeInterval = 4) {
+         let deadline = Date().addingTimeInterval(seconds)
+         while !ready() && Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+diff --git a/macos/Sources/RustyFiles/Sidebar.swift b/macos/Sources/RustyFiles/Sidebar.swift
+index 0631ff9..110e3cf 100644
+--- a/macos/Sources/RustyFiles/Sidebar.swift
++++ b/macos/Sources/RustyFiles/Sidebar.swift
+@@ -6,7 +6,7 @@ import AppKit
+ /// background of its own: the window's glass shows.
+ @MainActor
+ final class SidebarView: FlippedView {
+-    enum Kind { case home, place, pinned, cloud, drive, connect, tag, tree, downloads, trash, settings, header }
++    enum Kind { case home, place, pinned, cloud, drive, connect, tag, tree, downloads, droidbridge, trash, settings, header }
+ 
+     struct Item {
+         let kind: Kind
+@@ -179,6 +179,7 @@ final class SidebarView: FlippedView {
+         }
+         NotificationCenter.default.addObserver(self, selector: #selector(refreshEjectIndicators), name: Self.ejectStateChanged, object: nil)
+         NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: .rfPinsChanged, object: nil)
++        NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: .rfDroidBridgeChanged, object: nil)
+         NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged(_:)), name: .rfSettingsChanged, object: nil)
+         NotificationCenter.default.addObserver(self, selector: #selector(appDidBecomeActive), name: NSApplication.didBecomeActiveNotification, object: nil)
+         watchCloudStorage()
+@@ -288,6 +289,11 @@ final class SidebarView: FlippedView {
+             }
+         }
+         defer { needsLayout = true }
++        if DroidBridge.isInstalled {
++            for dev in DroidBridge.devices {
++                items.append(Item(kind: .droidbridge, title: dev.name, icon: "usb", url: DroidBridge.tabURL(deviceId: dev.id)))
++            }
++        }
+         // HyperDownload's page, once the add-on is installed (above Trash, as on Windows)
+         if HyperDownload.isInstalled {
+             items.append(Item(kind: .downloads, title: "HyperDownload", icon: "download", url: BrowserTab.downloadsURL))
+@@ -349,6 +355,7 @@ final class SidebarView: FlippedView {
+     /// while the app runs, so remember it.
+     private static var normCache: [String: URL] = [:]
+     static func norm(_ u: URL) -> URL {
++        if let t = DroidBridge.parseURL(u) { return DroidBridge.tabURL(deviceId: t.deviceId) }
+         guard u.isFileURL else { return u }
+         if let cached = normCache[u.path] { return cached }
+         let standardized = u.standardizedFileURL

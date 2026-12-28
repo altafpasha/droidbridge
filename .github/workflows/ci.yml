@@ -25,6 +25,7 @@ jobs:
       - name: Validate SVG assets, Markdown links & add-on manifest
         run: |
           python3 scripts/check-docs.py
+          python3 scripts/verify-addons-entry.py addon/addons.json
           python3 scripts/verify-addons-entry.py docs/addons-entry.json
 
   macos:

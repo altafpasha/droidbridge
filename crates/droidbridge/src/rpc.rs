@@ -7,7 +7,9 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use db_mtp_engine::error::ErrorClass;
-use db_mtp_engine::{ConflictPolicy, EngineError, TransferDirection, TransferRequest};
+use db_mtp_engine::{
+    ConflictPolicy, EngineError, PasteRequest, TransferDirection, TransferRequest,
+};
 use serde_json::{Value, json};
 
 use crate::Hub;
@@ -53,6 +55,9 @@ const METHODS: &[&str] = &[
     "db.delete",
     "db.upload",
     "db.download",
+    "db.probeConflicts",
+    "db.paste",
+    "db.retryTransfer",
     "db.getTransfer",
     "db.listTransfers",
     "db.cancelTransfer",
@@ -362,6 +367,7 @@ async fn dispatch(hub: &Arc<Hub>, method: &str, arg: &Value) -> Result<Value, Rp
             let local_path = req_str(arg, "local_path")?;
             let remote_path = req_str(arg, "remote_path")?;
             let policy = parse_conflict_policy(arg, hub.options.get().conflict_policy)?;
+            let cut = arg.get("cut").and_then(Value::as_bool).unwrap_or(false);
             let tx = hub
                 .manager
                 .start_transfer(TransferRequest {
@@ -370,6 +376,8 @@ async fn dispatch(hub: &Arc<Hub>, method: &str, arg: &Value) -> Result<Value, Rp
                     local_path: local_path.to_string(),
                     remote_path: remote_path.to_string(),
                     conflict_policy: policy,
+                    cut,
+                    ..Default::default()
                 })
                 .await
                 .map_err(map_engine_error)?;
@@ -389,6 +397,7 @@ async fn dispatch(hub: &Arc<Hub>, method: &str, arg: &Value) -> Result<Value, Rp
                 .resolve_download_target(&default_dir, opt_str(arg, "local_path"), remote_name)
                 .map_err(map_engine_error)?;
             let policy = parse_conflict_policy(arg, hub.options.get().conflict_policy)?;
+            let cut = arg.get("cut").and_then(Value::as_bool).unwrap_or(false);
             let tx = hub
                 .manager
                 .start_transfer(TransferRequest {
@@ -397,7 +406,38 @@ async fn dispatch(hub: &Arc<Hub>, method: &str, arg: &Value) -> Result<Value, Rp
                     local_path,
                     remote_path: remote_path.to_string(),
                     conflict_policy: policy,
+                    cut,
+                    ..Default::default()
                 })
+                .await
+                .map_err(map_engine_error)?;
+            Ok(json!(tx))
+        }
+        "db.probeConflicts" => {
+            let req: PasteRequest = serde_json::from_value(arg.clone()).map_err(|e| {
+                (
+                    ERR_INVALID_PARAMS,
+                    format!("Invalid paste probe payload: {e}"),
+                )
+            })?;
+            let conflicts = hub
+                .manager
+                .probe_conflicts(&req)
+                .await
+                .map_err(map_engine_error)?;
+            Ok(json!(conflicts))
+        }
+        "db.paste" => {
+            let req: PasteRequest = serde_json::from_value(arg.clone())
+                .map_err(|e| (ERR_INVALID_PARAMS, format!("Invalid paste payload: {e}")))?;
+            let res = hub.manager.paste(req).await.map_err(map_engine_error)?;
+            Ok(json!(res))
+        }
+        "db.retryTransfer" => {
+            let id = req_str(arg, "transfer_id")?;
+            let tx = hub
+                .manager
+                .retry_transfer(id)
                 .await
                 .map_err(map_engine_error)?;
             Ok(json!(tx))

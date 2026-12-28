@@ -1,5 +1,6 @@
 mod app;
 mod client;
+mod clipboard;
 mod launch;
 mod look;
 mod model;

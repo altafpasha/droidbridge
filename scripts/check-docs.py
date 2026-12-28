@@ -27,7 +27,12 @@ def check_svgs(root: Path) -> list[str]:
 
 def check_markdown_links(root: Path) -> list[str]:
     errors: list[str] = []
-    md_files = sorted(root.glob("*.md")) + sorted((root / "docs").rglob("*.md")) + sorted((root / "assets").rglob("*.md"))
+    md_files = (
+        sorted(root.glob("*.md"))
+        + sorted((root / "docs").rglob("*.md"))
+        + sorted((root / "assets").rglob("*.md"))
+        + sorted((root / "addon").rglob("*.md"))
+    )
     for md in md_files:
         text = md.read_text(encoding="utf-8")
         # Skip fenced code blocks

@@ -37,7 +37,7 @@ Once the release is merged into `gelenmedya/rustyfiles` `addons.json` (alongside
    ./scripts/package-macos.sh aarch64-apple-darwin macos-arm64 dist
    ```
 2. Build RustyFiles with [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch).
-3. Launch RustyFiles pointing `RF_ADDONS_MANIFEST` at a manifest JSON containing `file:///.../dist/droidbridge-0.1.0-macos-arm64.zip` and its SHA-256/size, then install **DroidBridge** from **Settings → Add-ons**.
+3. Launch RustyFiles pointing `RF_ADDONS_MANIFEST` at the community feed (`https://raw.githubusercontent.com/altafpasha/droidbridge/main/addon/addons.json`) or a local manifest JSON containing `file:///.../dist/droidbridge-0.1.1-macos-arm64.zip` and its SHA-256/size, then install **DroidBridge** from **Settings → Add-ons**.
 
 ## Uninstalling
 

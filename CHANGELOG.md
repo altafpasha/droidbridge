@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Added
-- Original geometric branding suite (`assets/branding/`), updated `AppIcon.icns` generator (`scripts/make_icon.swift`), `brand-guide.md`, and cropped live RustyFiles preview image.
-- Complete open-source documentation (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ROADMAP.md`, `SUPPORT.md`) and `docs/` guides.
-- GitHub Actions CI workflow (`.github/workflows/ci.yml`), issue/PR templates, `.editorconfig`, and `.gitattributes`.
+- **Cross-transport Copy / Cut / Paste (`db-mtp-engine`, `droidbridge`, `droidbridge-window`)**: Right-click Finder-style context menus, keyboard shortcuts (`Cmd+C`, `Cmd+X`, `Cmd+V`, `Cmd+A`, `Delete`, `Enter`), drag-and-drop, recursive folder/empty-folder transfers (`db.paste`, `db.probeConflicts`, `db.retryTransfer`), filename conflict prompts (`Replace`, `Keep Both`, `Skip`, `Cancel`), `Get Info`, and safe post-verification `Cut` deletion across Mac ↔ Android and same-device MTP folders.
+- **macOS DMG Installer (`scripts/create-dmg.sh`)**: Reproducible compressed `UDZO` disk images (`DroidBridge-arm64.dmg`, `DroidBridge-x86_64.dmg`) with Finder background artwork, `/Applications` shortcut, first-launch security guide, and `SHA256SUMS`.
+- **RustyFiles Community Add-on Package (`addon/`)**: Self-contained marketplace manifest (`addon/addons.json`), host Swift sources (`addon/rustyfiles-host/`), clean upstream host patch (`addon/rustyfiles-macos-host-adapter.patch`), and submission guide (`addon/README.md`).
+- **Branding, Open-Source Docs & CI**: USB Glow icon set (`assets/branding/`), `AppIcon.icns` generator (`scripts/make_icon.swift`), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ROADMAP.md`, `SUPPORT.md`, `docs/` guides, `.github/workflows/ci.yml`, and hardened tag-based `.github/workflows/release.yml` validations.
 
 ## [0.1.0] - 2026-12-28 (Pre-release / Local Build)
 

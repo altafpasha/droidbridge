@@ -34,8 +34,9 @@ jobs:
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test --locked -p db-mtp-engine -p droidbridge -p droidbridge-window
+          cargo test --workspace --locked
           python3 scripts/check-docs.py
+          python3 scripts/verify-addons-entry.py addon/addons.json
           python3 scripts/verify-addons-entry.py docs/addons-entry.json
       - name: Import Apple Developer ID certificate (if configured)
         if: env.APPLE_CERT_P12 != ''
@@ -62,6 +63,11 @@ jobs:
             --apple-id "$APPLE_ID" \
             --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_PASSWORD"
+      - name: Verify tag matches Cargo workspace version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          cargo_v="$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          test "$v" = "$cargo_v"
       - name: Package macOS bundle & DMG
         env:
           APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
@@ -71,6 +77,13 @@ jobs:
           chmod +x scripts/package-macos.sh scripts/create-dmg.sh
           ./scripts/package-macos.sh "${{ matrix.target }}" "${{ matrix.arch }}" dist
           codesign --verify --strict --deep "dist/stage-${{ matrix.arch }}/DroidBridge.app"
+          v="${GITHUB_REF_NAME#v}"
+          python3 scripts/verify-addons-entry.py --verify-zip "dist/droidbridge-${v}-${{ matrix.arch }}.zip"
+          for dmg in dist/DroidBridge-*.dmg; do hdiutil verify "$dmg"; done
+          file "dist/stage-${{ matrix.arch }}/DroidBridge.app/Contents/MacOS/droidbridge"
+          file "dist/stage-${{ matrix.arch }}/DroidBridge.app/Contents/MacOS/droidbridge-window"
+          otool -L "dist/stage-${{ matrix.arch }}/DroidBridge.app/Contents/MacOS/droidbridge"
+          otool -L "dist/stage-${{ matrix.arch }}/DroidBridge.app/Contents/MacOS/droidbridge-window"
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:

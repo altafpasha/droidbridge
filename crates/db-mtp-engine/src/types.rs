@@ -223,11 +223,13 @@ fn datetime_to_unix_ms(dt: Option<DateTime>) -> Option<i64> {
     secs.checked_mul(1000)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TransferDirection {
+    #[default]
     Download,
     Upload,
+    DeviceToDevice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -250,14 +252,20 @@ pub enum ConflictPolicy {
     Overwrite,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TransferRequest {
     pub device_id: String,
+    #[serde(default)]
+    pub source_device_id: Option<String>,
     pub direction: TransferDirection,
     pub local_path: String,
     pub remote_path: String,
     #[serde(default)]
+    pub source_remote_path: Option<String>,
+    #[serde(default)]
     pub conflict_policy: ConflictPolicy,
+    #[serde(default)]
+    pub cut: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -268,6 +276,18 @@ pub struct TransferRecord {
     pub local_path: String,
     pub remote_path: String,
     pub filename: String,
+    #[serde(default)]
+    pub source_label: String,
+    #[serde(default)]
+    pub destination_label: String,
+    #[serde(default)]
+    pub cut: bool,
+    #[serde(default)]
+    pub verified: bool,
+    #[serde(default)]
+    pub source_deleted: bool,
+    #[serde(default)]
+    pub warning: Option<String>,
     pub bytes_transferred: u64,
     pub total_bytes: Option<u64>,
     pub speed_bps: u64,
@@ -276,4 +296,37 @@ pub struct TransferRecord {
     pub error: Option<String>,
     pub created_unix_ms: i64,
     pub finished_unix_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "transport", rename_all = "snake_case")]
+pub enum TransferEndpoint {
+    Local { path: String },
+    Android { device_id: String, path: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasteRequest {
+    pub items: Vec<TransferEndpoint>,
+    pub destination: TransferEndpoint,
+    #[serde(default)]
+    pub cut: bool,
+    #[serde(default)]
+    pub conflict_policy: ConflictPolicy,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConflictProbeItem {
+    pub name: String,
+    pub source_is_dir: bool,
+    pub destination_exists: bool,
+    pub destination_is_dir: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasteResult {
+    pub transfers: Vec<TransferRecord>,
+    pub created_dirs: usize,
+    pub skipped: usize,
+    pub warnings: Vec<String>,
 }

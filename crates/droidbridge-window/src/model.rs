@@ -84,6 +84,18 @@ pub struct TransferItem {
     pub local_path: String,
     pub remote_path: String,
     pub filename: String,
+    #[serde(default)]
+    pub source_label: String,
+    #[serde(default)]
+    pub destination_label: String,
+    #[serde(default)]
+    pub cut: bool,
+    #[serde(default)]
+    pub verified: bool,
+    #[serde(default)]
+    pub source_deleted: bool,
+    #[serde(default)]
+    pub warning: Option<String>,
     pub bytes_transferred: u64,
     pub total_bytes: Option<u64>,
     pub speed_bps: u64,
@@ -97,6 +109,23 @@ impl TransferItem {
         matches!(self.state.as_str(), "queued" | "running")
     }
 
+    pub fn is_retryable(&self) -> bool {
+        matches!(self.state.as_str(), "failed" | "cancelled")
+    }
+
+    pub fn direction_label(&self) -> &'static str {
+        let verb = if self.cut { "Move" } else { "Copy" };
+        match (self.direction.as_str(), self.cut) {
+            ("download", true) => "Android → Mac (Move)",
+            ("download", false) => "Android → Mac",
+            ("upload", true) => "Mac → Android (Move)",
+            ("upload", false) => "Mac → Android",
+            ("device_to_device", true) => "Android → Android (Move)",
+            ("device_to_device", false) => "Android → Android",
+            _ => verb,
+        }
+    }
+
     pub fn fraction(&self) -> f32 {
         match self.state.as_str() {
             "completed" => 1.0,
@@ -106,6 +135,26 @@ impl TransferItem {
             },
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ConflictProbe {
+    pub name: String,
+    pub source_is_dir: bool,
+    pub destination_exists: bool,
+    pub destination_is_dir: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct PasteReply {
+    #[serde(default)]
+    pub transfers: Vec<TransferItem>,
+    #[serde(default)]
+    pub created_dirs: usize,
+    #[serde(default)]
+    pub skipped: usize,
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]

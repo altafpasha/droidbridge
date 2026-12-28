@@ -63,12 +63,12 @@ Detailed design notes, security invariants, and JSON-RPC schemas live in [docs/a
 
 ## Download
 
-Download the latest release (`v0.1.0`) from [GitHub Releases](https://github.com/altafpasha/droidbridge/releases/tag/v0.1.0):
+Download the latest release (`v0.1.1`) from [GitHub Releases](https://github.com/altafpasha/droidbridge/releases/tag/v0.1.1):
 
 | Mac Architecture | Standalone Installer (DMG) | RustyFiles Add-on Archive (ZIP) |
 | :--- | :--- | :--- |
-| Apple Silicon (`arm64`) | `DroidBridge-arm64.dmg` | `droidbridge-0.1.0-macos-arm64.zip` |
-| Intel (`x86_64`) | `DroidBridge-x86_64.dmg` | `droidbridge-0.1.0-macos-x64.zip` |
+| Apple Silicon (`arm64`) | `DroidBridge-arm64.dmg` | `droidbridge-0.1.1-macos-arm64.zip` |
+| Intel (`x86_64`) | `DroidBridge-x86_64.dmg` | `droidbridge-0.1.1-macos-x64.zip` |
 | Checksums | `SHA256SUMS` | `.sha256` sidecars |
 
 ## Installation & First Launch

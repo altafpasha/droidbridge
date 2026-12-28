@@ -80,36 +80,46 @@ struct DeviceSlot {
     session: Option<OpenSession>,
 }
 
-struct ManagedTransfer {
-    machine: Mutex<TransferMachine>,
-    cancel_flag: Arc<AtomicBool>,
+pub(crate) struct ManagedTransfer {
+    pub(crate) request: TransferRequest,
+    pub(crate) machine: Mutex<TransferMachine>,
+    pub(crate) cancel_flag: Arc<AtomicBool>,
 }
 
 impl ManagedTransfer {
     fn new(req: &TransferRequest, id: String, filename: String) -> Self {
+        let mut machine = TransferMachine::new(
+            id,
+            req.device_id.clone(),
+            req.direction,
+            req.local_path.clone(),
+            req.remote_path.clone(),
+            filename,
+            now_unix_ms(),
+        );
+        machine.set_cut(req.cut);
+        if req.direction == TransferDirection::DeviceToDevice
+            && let Some(src) = &req.source_remote_path
+        {
+            machine.set_labels(src.clone(), req.remote_path.clone());
+        }
         Self {
-            machine: Mutex::new(TransferMachine::new(
-                id,
-                req.device_id.clone(),
-                req.direction,
-                req.local_path.clone(),
-                req.remote_path.clone(),
-                filename,
-                now_unix_ms(),
-            )),
+            request: req.clone(),
+            machine: Mutex::new(machine),
             cancel_flag: Arc::new(AtomicBool::new(false)),
         }
     }
 
-    async fn snapshot(&self) -> TransferRecord {
+    pub(crate) async fn snapshot(&self) -> TransferRecord {
         self.machine.lock().await.record().clone()
     }
 }
 
 pub struct MtpManager {
     devices: RwLock<HashMap<String, DeviceSlot>>,
-    transfers: RwLock<HashMap<String, Arc<ManagedTransfer>>>,
+    pub(crate) transfers: RwLock<HashMap<String, Arc<ManagedTransfer>>>,
     transfer_order: RwLock<Vec<String>>,
+    device_locks: RwLock<HashMap<String, Arc<tokio::sync::Semaphore>>>,
     next_transfer_id: AtomicU64,
     default_download_dir: RwLock<PathBuf>,
     hotplug_started: AtomicBool,
@@ -121,10 +131,22 @@ impl MtpManager {
             devices: RwLock::new(HashMap::new()),
             transfers: RwLock::new(HashMap::new()),
             transfer_order: RwLock::new(Vec::new()),
+            device_locks: RwLock::new(HashMap::new()),
             next_transfer_id: AtomicU64::new(1),
             default_download_dir: RwLock::new(default_download_dir),
             hotplug_started: AtomicBool::new(false),
         })
+    }
+
+    async fn device_semaphore(&self, device_id: &str) -> Arc<tokio::sync::Semaphore> {
+        if let Some(sem) = self.device_locks.read().await.get(device_id).cloned() {
+            return sem;
+        }
+        let mut map = self.device_locks.write().await;
+        Arc::clone(
+            map.entry(device_id.to_string())
+                .or_insert_with(|| Arc::new(tokio::sync::Semaphore::new(1))),
+        )
     }
 
     pub async fn set_default_download_dir(&self, dir: PathBuf) {
@@ -966,13 +988,29 @@ impl MtpManager {
                     .map(ToOwned::to_owned)
             })
             .ok_or_else(|| EngineError::new(ErrorClass::InvalidPath, "Missing target filename."))?;
-        if req.local_path.trim().is_empty() {
+        if req.direction != TransferDirection::DeviceToDevice && req.local_path.trim().is_empty() {
             return Err(EngineError::new(
                 ErrorClass::InvalidPath,
                 "Local path cannot be empty.",
             ));
         }
-        // Verify device exists and is not disconnected.
+        if req.direction == TransferDirection::DeviceToDevice {
+            let src_dev = req.source_device_id.as_deref().ok_or_else(|| {
+                EngineError::new(ErrorClass::InvalidPath, "Missing source device identifier.")
+            })?;
+            let src_path = req.source_remote_path.as_deref().ok_or_else(|| {
+                EngineError::new(ErrorClass::InvalidPath, "Missing source device path.")
+            })?;
+            VirtualPath::parse(src_path)?;
+            let src_summary = self.get_device(src_dev).await?;
+            if src_summary.state == DeviceState::Disconnected {
+                return Err(EngineError::new(
+                    ErrorClass::DeviceDisconnected,
+                    "Source device is disconnected.",
+                ));
+            }
+        }
+        // Verify destination/target device exists and is not disconnected.
         let dev = self.get_device(&req.device_id).await?;
         if dev.state == DeviceState::Disconnected {
             return Err(EngineError::new(
@@ -999,18 +1037,67 @@ impl MtpManager {
         Ok(initial)
     }
 
+    pub async fn retry_transfer(self: &Arc<Self>, id: &str) -> Result<TransferRecord, EngineError> {
+        let req = {
+            let map = self.transfers.read().await;
+            let tx = map.get(id).ok_or_else(|| {
+                EngineError::new(ErrorClass::NotFound, format!("Transfer '{id}' not found."))
+            })?;
+            let state = tx.machine.lock().await.state();
+            if matches!(state, TransferState::Queued | TransferState::Running) {
+                return Err(EngineError::new(
+                    ErrorClass::Busy,
+                    "Transfer is still active.",
+                ));
+            }
+            tx.request.clone()
+        };
+        self.start_transfer(req).await
+    }
+
     async fn run_transfer(self: Arc<Self>, tx: Arc<ManagedTransfer>, req: TransferRequest) {
+        let _dst_permit = self
+            .device_semaphore(&req.device_id)
+            .await
+            .acquire_owned()
+            .await;
+        let _src_permit = match req.source_device_id.as_deref() {
+            Some(src_id) if src_id != req.device_id => {
+                Some(self.device_semaphore(src_id).await.acquire_owned().await)
+            }
+            _ => None,
+        };
+        if tx.cancel_flag.load(Ordering::Acquire) {
+            let mut m = tx.machine.lock().await;
+            if matches!(m.state(), TransferState::Queued | TransferState::Running) {
+                let _ = m.cancel(now_unix_ms());
+            }
+            return;
+        }
         let res = match req.direction {
             TransferDirection::Download => self.execute_download(&tx, &req).await,
             TransferDirection::Upload => self.execute_upload(&tx, &req).await,
+            TransferDirection::DeviceToDevice => self.execute_device_to_device(&tx, &req).await,
         };
         let now = now_unix_ms();
         match res {
-            Ok(()) => {
+            Ok(transferred) => {
+                let cut_warning = if transferred && req.cut {
+                    self.finalize_cut_source(&req).await
+                } else {
+                    None
+                };
                 let mut m = tx.machine.lock().await;
                 if matches!(m.state(), TransferState::Queued | TransferState::Running) {
                     if m.state() == TransferState::Queued {
                         let _ = m.start(Some(0));
+                    }
+                    m.mark_verified();
+                    if transferred && req.cut {
+                        match cut_warning {
+                            None => m.mark_source_deleted(),
+                            Some(warn) => m.set_warning(warn),
+                        }
                     }
                     let _ = m.complete(now);
                 }
@@ -1026,11 +1113,50 @@ impl MtpManager {
         }
     }
 
+    async fn finalize_cut_source(&self, req: &TransferRequest) -> Option<String> {
+        match req.direction {
+            TransferDirection::Download => {
+                match self.delete(&req.device_id, &req.remote_path).await {
+                    Ok(()) => None,
+                    Err(e) => Some(format!(
+                        "Copied to Mac, but could not remove source from Android: {}",
+                        e.message
+                    )),
+                }
+            }
+            TransferDirection::Upload => match tokio::fs::remove_file(&req.local_path).await {
+                Ok(()) => None,
+                Err(e) => Some(format!(
+                    "Copied to Android, but could not remove Mac source: {e}"
+                )),
+            },
+            TransferDirection::DeviceToDevice => {
+                let Some(src_dev) = req.source_device_id.as_deref() else {
+                    return Some(
+                        "Copied, but source device was unavailable to remove original.".into(),
+                    );
+                };
+                let Some(src_path) = req.source_remote_path.as_deref() else {
+                    return Some(
+                        "Copied, but source path was unavailable to remove original.".into(),
+                    );
+                };
+                match self.delete(src_dev, src_path).await {
+                    Ok(()) => None,
+                    Err(e) => Some(format!(
+                        "Copied between devices, but could not remove source: {}",
+                        e.message
+                    )),
+                }
+            }
+        }
+    }
+
     async fn execute_download(
         &self,
         tx: &ManagedTransfer,
         req: &TransferRequest,
-    ) -> Result<(), EngineError> {
+    ) -> Result<bool, EngineError> {
         if tx.cancel_flag.load(Ordering::Acquire) {
             return Err(EngineError::new(ErrorClass::Cancelled, "Cancelled."));
         }
@@ -1054,7 +1180,7 @@ impl MtpManager {
         let Some(local_target) = local_target else {
             // Skip policy when destination already exists
             tx.machine.lock().await.start(Some(info.size))?;
-            return Ok(());
+            return Ok(false);
         };
         if let Some(parent) = local_target.parent() {
             tokio::fs::create_dir_all(parent)
@@ -1136,17 +1262,42 @@ impl MtpManager {
         let _ = file.sync_all().await;
         drop(file);
 
+        if info.size > 0 && written != info.size {
+            let _ = tokio::fs::remove_file(&part_path).await;
+            return Err(EngineError::new(
+                ErrorClass::Io,
+                format!(
+                    "Incomplete download for '{}': expected {} bytes, got {} bytes.",
+                    info.filename, info.size, written
+                ),
+            ));
+        }
+
         tokio::fs::rename(&part_path, &local_target)
             .await
             .map_err(EngineError::from_io)?;
-        Ok(())
+
+        let final_len = tokio::fs::metadata(&local_target)
+            .await
+            .map_err(EngineError::from_io)?
+            .len();
+        if final_len != written {
+            return Err(EngineError::new(
+                ErrorClass::Io,
+                format!(
+                    "Downloaded file size mismatch for '{}': wrote {} bytes, found {} bytes.",
+                    info.filename, written, final_len
+                ),
+            ));
+        }
+        Ok(true)
     }
 
     async fn execute_upload(
         &self,
         tx: &ManagedTransfer,
         req: &TransferRequest,
-    ) -> Result<(), EngineError> {
+    ) -> Result<bool, EngineError> {
         if tx.cancel_flag.load(Ordering::Acquire) {
             return Err(EngineError::new(ErrorClass::Cancelled, "Cancelled."));
         }
@@ -1205,7 +1356,7 @@ impl MtpManager {
             }
             (Some(_), ConflictPolicy::Skip) => {
                 tx.machine.lock().await.start(Some(total_size))?;
-                return Ok(());
+                return Ok(false);
             }
             (Some(obj), ConflictPolicy::Overwrite) => {
                 if obj.is_folder() {
@@ -1284,18 +1435,44 @@ impl MtpManager {
         };
 
         let progress_drain = async {
+            let mut last = 0u64;
             while let Some((done, speed, eta)) = prog_rx.recv().await {
+                last = done;
                 machine_handle
                     .lock()
                     .await
                     .update_progress(done, speed, eta);
             }
+            last
         };
 
-        let (upload_res, ()) = tokio::join!(upload_fut, progress_drain);
+        let (upload_res, uploaded_bytes) = tokio::join!(upload_fut, progress_drain);
 
         match upload_res {
             Ok(new_handle) => {
+                if total_size > 0 && uploaded_bytes > 0 && uploaded_bytes != total_size {
+                    let _ = storage.delete(new_handle).await;
+                    return Err(EngineError::new(
+                        ErrorClass::Io,
+                        format!(
+                            "Incomplete upload for '{}': expected {} bytes, sent {} bytes.",
+                            final_name, total_size, uploaded_bytes
+                        ),
+                    ));
+                }
+                if let Ok(remote_obj) = storage.get_object_info(new_handle).await
+                    && total_size < u64::from(u32::MAX)
+                    && remote_obj.size != total_size
+                {
+                    let _ = storage.delete(new_handle).await;
+                    return Err(EngineError::new(
+                        ErrorClass::Io,
+                        format!(
+                            "Upload verification failed for '{}': expected {} bytes, device reported {} bytes.",
+                            final_name, total_size, remote_obj.size
+                        ),
+                    ));
+                }
                 if let Ok(final_vpath) = parent_vpath.join(&final_name) {
                     session
                         .cache_put(
@@ -1305,7 +1482,7 @@ impl MtpManager {
                         )
                         .await;
                 }
-                Ok(())
+                Ok(true)
             }
             Err(err) => {
                 let eng = EngineError::from_upload(err);
@@ -1319,6 +1496,189 @@ impl MtpManager {
                 Err(eng)
             }
         }
+    }
+
+    async fn execute_device_to_device(
+        &self,
+        tx: &ManagedTransfer,
+        req: &TransferRequest,
+    ) -> Result<bool, EngineError> {
+        let src_device_id = req.source_device_id.as_deref().ok_or_else(|| {
+            EngineError::new(ErrorClass::InvalidPath, "Missing source device ID.")
+        })?;
+        let src_remote_path = req.source_remote_path.as_deref().ok_or_else(|| {
+            EngineError::new(ErrorClass::InvalidPath, "Missing source Android path.")
+        })?;
+        let src_vpath = VirtualPath::parse(src_remote_path)?;
+        let dst_vpath = VirtualPath::parse(&req.remote_path)?;
+
+        let src_session = self.require_session(src_device_id).await?;
+        let (src_storage, src_target) = self
+            .resolve_path_handle(src_device_id, &src_session, &src_vpath)
+            .await?;
+        let src_info = src_target.ok_or_else(|| {
+            EngineError::new(ErrorClass::InvalidPath, "Cannot transfer a storage root.")
+        })?;
+        if src_info.is_folder() {
+            return Err(EngineError::new(
+                ErrorClass::InvalidPath,
+                "Directory transfers must copy child files individually.",
+            ));
+        }
+
+        let tx_id = tx.machine.lock().await.record().id.clone();
+        let stage_path = std::env::temp_dir().join(format!(".droidbridge_d2d_{tx_id}.tmp"));
+        struct TempGuard(PathBuf);
+        impl Drop for TempGuard {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+        let _guard = TempGuard(stage_path.clone());
+
+        tx.machine.lock().await.start(Some(src_info.size))?;
+
+        let mut download = src_storage
+            .download(src_info.handle, ByteRange::Full)
+            .await
+            .map_err(EngineError::from_mtp)?;
+        let file = tokio::fs::File::create(&stage_path)
+            .await
+            .map_err(EngineError::from_io)?;
+        let mut writer = BufWriter::with_capacity(STREAM_CHUNK_BYTES, file);
+        let mut written = 0u64;
+        while let Some(chunk) = download.next_chunk().await {
+            if tx.cancel_flag.load(Ordering::Acquire) {
+                drop(writer);
+                let _ = download.cancel(DEFAULT_CANCEL_TIMEOUT).await;
+                return Err(EngineError::new(ErrorClass::Cancelled, "Cancelled."));
+            }
+            let bytes = chunk.map_err(EngineError::from_mtp)?;
+            writer
+                .write_all(&bytes)
+                .await
+                .map_err(EngineError::from_io)?;
+            written = written.saturating_add(bytes.len() as u64);
+            tx.machine
+                .lock()
+                .await
+                .update_progress(written / 2, 0, None);
+        }
+        writer.flush().await.map_err(EngineError::from_io)?;
+        drop(writer);
+
+        if src_info.size > 0 && written != src_info.size {
+            return Err(EngineError::new(
+                ErrorClass::Io,
+                "Incomplete device read during Android-to-Android transfer.",
+            ));
+        }
+
+        let desired_name = dst_vpath
+            .file_name()
+            .ok_or_else(|| EngineError::new(ErrorClass::InvalidPath, "Missing target filename."))?
+            .to_string();
+        let parent_vpath = dst_vpath.parent().ok_or_else(|| {
+            EngineError::new(
+                ErrorClass::InvalidPath,
+                "Missing destination parent directory.",
+            )
+        })?;
+
+        let dst_session = self.require_session(&req.device_id).await?;
+        let (dst_storage, dst_parent) = self
+            .resolve_path_handle(&req.device_id, &dst_session, &parent_vpath)
+            .await?;
+        let parent_handle = dst_parent.as_ref().map(|i| i.handle);
+        let siblings = dst_storage
+            .collect_objects(parent_handle)
+            .await
+            .map_err(EngineError::from_mtp)?;
+        let sibling_names: Vec<String> = siblings
+            .objects
+            .iter()
+            .map(|o| o.filename.clone())
+            .collect();
+        let existing = siblings
+            .objects
+            .iter()
+            .find(|o| o.filename.eq_ignore_ascii_case(&desired_name));
+        let final_name = match (existing, req.conflict_policy) {
+            (Some(_), ConflictPolicy::Fail) => {
+                return Err(EngineError::new(
+                    ErrorClass::AlreadyExists,
+                    format!(
+                        "'{}' already exists on destination device.",
+                        dst_vpath.canonical()
+                    ),
+                ));
+            }
+            (Some(_), ConflictPolicy::Skip) => return Ok(false),
+            (Some(obj), ConflictPolicy::Overwrite) => {
+                if obj.is_folder() {
+                    return Err(EngineError::new(
+                        ErrorClass::AlreadyExists,
+                        "Cannot overwrite a folder with a file.",
+                    ));
+                }
+                dst_storage
+                    .delete(obj.handle)
+                    .await
+                    .map_err(EngineError::from_mtp)?;
+                desired_name
+            }
+            (Some(_), ConflictPolicy::Rename) => {
+                resolve_conflict_name(&sibling_names, &desired_name)
+            }
+            (None, _) => desired_name,
+        };
+        validate_segment(&final_name)?;
+
+        let new_info = NewObjectInfo::file(&final_name, written);
+        let resolved_remote = parent_vpath.join(&final_name)?.canonical();
+        tx.machine
+            .lock()
+            .await
+            .update_resolved_remote(resolved_remote, final_name.clone());
+
+        let stage_file = tokio::fs::File::open(&stage_path)
+            .await
+            .map_err(EngineError::from_io)?;
+        let stream = futures::stream::try_unfold(stage_file, |mut f| async move {
+            let mut buf = vec![0u8; STREAM_CHUNK_BYTES];
+            let n = f.read(&mut buf).await?;
+            if n == 0 {
+                Ok(None)
+            } else {
+                buf.truncate(n);
+                Ok(Some((Bytes::from(buf), f)))
+            }
+        });
+        futures::pin_mut!(stream);
+
+        let cancel_flag = Arc::clone(&tx.cancel_flag);
+        let new_handle = dst_storage
+            .upload_with_progress(parent_handle, new_info, stream, |p| {
+                if cancel_flag.load(Ordering::Acquire) {
+                    ControlFlow::Break(())
+                } else {
+                    let _ = p;
+                    ControlFlow::Continue(())
+                }
+            })
+            .await
+            .map_err(EngineError::from_upload)?;
+
+        if let Ok(final_vpath) = parent_vpath.join(&final_name) {
+            dst_session
+                .cache_put(
+                    final_vpath.storage_id()?,
+                    &final_vpath.canonical(),
+                    new_handle,
+                )
+                .await;
+        }
+        Ok(true)
     }
 
     pub async fn get_transfer(&self, id: &str) -> Result<TransferRecord, EngineError> {

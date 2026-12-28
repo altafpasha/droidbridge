@@ -3,27 +3,33 @@
     {
       "id": "droidbridge",
       "name": "DroidBridge",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "license": "MIT",
-      "by": "rustyfiles",
+      "by": "community",
+      "author": "altafpasha",
+      "experimental": true,
       "source": "https://github.com/altafpasha/droidbridge",
-      "summary": "Manage Android phone files directly from your Mac.",
-      "description": "Browse Android storage and transfer files over USB using MTP.",
-      "usage": "Connect your Android phone over USB in File Transfer (MTP) mode. Connected devices appear in the sidebar and open directly inside RustyFiles or in the standalone DroidBridge window.",
-      "icon": "https://raw.githubusercontent.com/altafpasha/droidbridge/main/assets/droidbridge-256.png",
+      "uninstall": "--uninstall",
+      "icon": "https://raw.githubusercontent.com/altafpasha/droidbridge/main/assets/branding/icon.png",
+      "summary": "Browse and manage Android phone storage directly from your Mac over USB MTP.",
+      "description": "DroidBridge lets macOS users browse internal storage and SD cards on connected Android phones over USB using the Media Transfer Protocol (MTP), transfer large files via streaming chunks without buffering in RAM, Copy/Cut/Paste files and nested folders in both directions, and follow RustyFiles themes live via look.json. It runs 100% locally over USB and 127.0.0.1 with zero telemetry, cloud accounts, or external network requests. Current builds are ad-hoc signed.",
+      "usage": "Install it in RustyFiles -> Settings -> Add-ons and connect an unlocked Android phone set to File Transfer (MTP). Open the device directly in RustyFiles (with the host adapter) or click Open to launch the standalone DroidBridge window. Preferences and temporary runtime state live in ~/Library/Application Support/DroidBridge (or ~/Library/Application Support/rustyfiles/droidbridge).",
+      "screenshots": [
+        "https://raw.githubusercontent.com/altafpasha/droidbridge/main/assets/branding/preview-rustyfiles.png"
+      ],
       "files": {
         "macos-arm64": {
-          "url": "https://github.com/altafpasha/droidbridge/releases/download/v0.1.0/droidbridge-0.1.0-macos-arm64.zip",
-          "sha256": "e136066c635bd982374a9481a0961ebbd318cfab58d36f2a7993ea2aeaaebebe",
-          "size": 8642516
+          "url": "https://github.com/altafpasha/droidbridge/releases/download/v0.1.1/droidbridge-0.1.1-macos-arm64.zip",
+          "sha256": "4dc44b3ba70ab6713e9c81a042b8df95e45d192f9db3c01e3c82dd662cc50476",
+          "size": 8820619
         },
         "macos-x64": {
-          "url": "https://github.com/altafpasha/droidbridge/releases/download/v0.1.0/droidbridge-0.1.0-macos-x64.zip",
-          "sha256": "3ca23ed26985e61b36f79ee3161a8106b594c3965d592e7f59bf51afb367719b",
-          "size": 9350600
+          "url": "https://github.com/altafpasha/droidbridge/releases/download/v0.1.1/droidbridge-0.1.1-macos-x64.zip",
+          "sha256": "af7bb85acb509ccbe607607357b55c508cfb8480f6bb62ae44b4ae454e9aae4d",
+          "size": 9551410
         }
       },
-      "_note": "Checksums and sizes above were computed by scripts/package-macos.sh on local release artifacts. Publish tag v0.1.0 on altafpasha/droidbridge (and recompute hashes from the uploaded GitHub release assets if CI/signing modifies them) before opening a PR to gelenmedya/rustyfiles addons.json."
+      "_note": "Canonical copy of addon/addons.json for docs references. Replace sha256/size with the final github-actions[bot] CI-built release archive digests after publishing tag v0.1.1."
     }
   ]
 }

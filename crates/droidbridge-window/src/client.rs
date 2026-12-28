@@ -7,7 +7,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::model::{
-    AppOptions, DeviceDetails, DeviceSummary, FileEntry, ServiceSnapshot, TransferItem,
+    AppOptions, ConflictProbe, DeviceDetails, DeviceSummary, FileEntry, PasteReply,
+    ServiceSnapshot, TransferItem,
 };
 
 #[derive(Clone)]
@@ -214,23 +215,6 @@ impl Client {
         Ok(())
     }
 
-    pub fn upload_file(
-        &self,
-        device_id: &str,
-        local_path: &str,
-        remote_path: &str,
-    ) -> Result<TransferItem, String> {
-        let v = self.rpc(
-            "db.upload",
-            json!({
-                "device_id": device_id,
-                "local_path": local_path,
-                "remote_path": remote_path,
-            }),
-        )?;
-        serde_json::from_value(v).map_err(|e| e.to_string())
-    }
-
     pub fn download_file(
         &self,
         device_id: &str,
@@ -247,6 +231,49 @@ impl Client {
 
     pub fn cancel_transfer(&self, transfer_id: &str) -> Result<TransferItem, String> {
         let v = self.rpc("db.cancelTransfer", json!({ "transfer_id": transfer_id }))?;
+        serde_json::from_value(v).map_err(|e| e.to_string())
+    }
+
+    pub fn retry_transfer(&self, transfer_id: &str) -> Result<TransferItem, String> {
+        let v = self.rpc("db.retryTransfer", json!({ "transfer_id": transfer_id }))?;
+        serde_json::from_value(v).map_err(|e| e.to_string())
+    }
+
+    pub fn probe_conflicts(
+        &self,
+        items: &[Value],
+        destination: Value,
+        cut: bool,
+        conflict_policy: &str,
+    ) -> Result<Vec<ConflictProbe>, String> {
+        let v = self.rpc(
+            "db.probeConflicts",
+            json!({
+                "items": items,
+                "destination": destination,
+                "cut": cut,
+                "conflict_policy": conflict_policy,
+            }),
+        )?;
+        serde_json::from_value(v).map_err(|e| e.to_string())
+    }
+
+    pub fn paste(
+        &self,
+        items: &[Value],
+        destination: Value,
+        cut: bool,
+        conflict_policy: &str,
+    ) -> Result<PasteReply, String> {
+        let v = self.rpc(
+            "db.paste",
+            json!({
+                "items": items,
+                "destination": destination,
+                "cut": cut,
+                "conflict_policy": conflict_policy,
+            }),
+        )?;
         serde_json::from_value(v).map_err(|e| e.to_string())
     }
 

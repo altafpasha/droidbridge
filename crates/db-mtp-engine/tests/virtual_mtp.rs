@@ -3,7 +3,8 @@ use std::time::Duration;
 use db_mtp_engine::MtpManager;
 use db_mtp_engine::error::ErrorClass;
 use db_mtp_engine::types::{
-    ConflictPolicy, DeviceState, EntryKind, TransferDirection, TransferRequest, TransferState,
+    ConflictPolicy, DeviceState, EntryKind, PasteRequest, TransferDirection, TransferEndpoint,
+    TransferRequest, TransferState,
 };
 use mtp_rs::virtual_device::{
     VirtualDeviceConfig, VirtualStorageConfig, register_virtual_device, rekey_virtual_object,
@@ -191,6 +192,7 @@ async fn streaming_large_file_upload_download_and_conflicts() {
             local_path: src_path.to_string_lossy().into_owned(),
             remote_path: format!("{s0}/big-video.bin"),
             conflict_policy: ConflictPolicy::Fail,
+            ..Default::default()
         })
         .await
         .unwrap();
@@ -211,6 +213,7 @@ async fn streaming_large_file_upload_download_and_conflicts() {
             local_path: src_path.to_string_lossy().into_owned(),
             remote_path: format!("{s0}/big-video.bin"),
             conflict_policy: ConflictPolicy::Rename,
+            ..Default::default()
         })
         .await
         .unwrap();
@@ -227,6 +230,7 @@ async fn streaming_large_file_upload_download_and_conflicts() {
             local_path: dst_path.to_string_lossy().into_owned(),
             remote_path: format!("{s0}/big-video.bin"),
             conflict_policy: ConflictPolicy::Fail,
+            ..Default::default()
         })
         .await
         .unwrap();
@@ -287,6 +291,7 @@ async fn transfer_cancellation_cleans_up_partial_download() {
             local_path: dst.to_string_lossy().into_owned(),
             remote_path: format!("{s0}/archive.bin"),
             conflict_policy: ConflictPolicy::Overwrite,
+            ..Default::default()
         })
         .await
         .unwrap();
@@ -304,4 +309,379 @@ async fn transfer_cancellation_cleans_up_partial_download() {
     } else {
         assert_eq!(final_rec.state, TransferState::Completed);
     }
+}
+
+#[tokio::test]
+async fn paste_recursive_folders_empty_dirs_conflicts_cut_and_retry() {
+    let internal = tempfile::tempdir().unwrap();
+    let mac_src = tempfile::tempdir().unwrap();
+    let mac_dst = tempfile::tempdir().unwrap();
+    let serial = "db-test-paste-004";
+
+    // Build Android tree with nested folders and an empty folder
+    std::fs::create_dir_all(internal.path().join("Album/Sub")).unwrap();
+    std::fs::create_dir_all(internal.path().join("EmptyPhoneDir")).unwrap();
+    std::fs::write(internal.path().join("Album/cover.jpg"), b"cover-bytes").unwrap();
+    std::fs::write(internal.path().join("Album/Sub/shot.jpg"), b"shot-bytes").unwrap();
+    std::fs::write(internal.path().join("single.txt"), b"single-file").unwrap();
+
+    // Build Mac tree with nested folders and an empty folder
+    std::fs::create_dir_all(mac_src.path().join("MacDocs/Nested")).unwrap();
+    std::fs::create_dir_all(mac_src.path().join("MacEmpty")).unwrap();
+    std::fs::write(mac_src.path().join("MacDocs/notes.md"), b"mac-notes").unwrap();
+    std::fs::write(
+        mac_src.path().join("MacDocs/Nested/spec.txt"),
+        b"nested-spec",
+    )
+    .unwrap();
+    std::fs::write(mac_src.path().join("local-move.bin"), b"move-payload").unwrap();
+
+    let info = register_virtual_device(&VirtualDeviceConfig {
+        manufacturer: "OnePlus".into(),
+        model: "13R Test".into(),
+        serial: serial.into(),
+        storages: vec![VirtualStorageConfig {
+            description: "Internal Storage".into(),
+            capacity: 256 * 1024 * 1024,
+            backing_dir: internal.path().to_path_buf(),
+            read_only: false,
+        }],
+        event_poll_interval: Duration::ZERO,
+        watch_backing_dirs: false,
+        ..Default::default()
+    });
+    let _guard = VirtualDeviceGuard {
+        location_id: info.location_id,
+    };
+
+    let mgr = MtpManager::new(mac_dst.path().to_path_buf());
+    mgr.refresh_devices().await.unwrap();
+    let details = mgr.connect(serial).await.unwrap();
+    let s0 = details.storages[0].storage_key.clone();
+
+    // 1. Copy Android multi-item (file + recursive folder + empty folder) -> Mac
+    let res = mgr
+        .paste(PasteRequest {
+            items: vec![
+                TransferEndpoint::Android {
+                    device_id: serial.into(),
+                    path: format!("{s0}/Album"),
+                },
+                TransferEndpoint::Android {
+                    device_id: serial.into(),
+                    path: format!("{s0}/EmptyPhoneDir"),
+                },
+                TransferEndpoint::Android {
+                    device_id: serial.into(),
+                    path: format!("{s0}/single.txt"),
+                },
+            ],
+            destination: TransferEndpoint::Local {
+                path: mac_dst.path().to_string_lossy().into_owned(),
+            },
+            cut: false,
+            conflict_policy: ConflictPolicy::Fail,
+        })
+        .await
+        .unwrap();
+    assert_eq!(res.created_dirs, 3);
+    assert_eq!(res.transfers.len(), 3);
+    for t in &res.transfers {
+        let done = wait_transfer(&mgr, &t.id).await;
+        assert_eq!(done.state, TransferState::Completed, "err={:?}", done.error);
+        assert!(done.verified);
+        assert!(!done.source_deleted);
+    }
+    assert_eq!(
+        std::fs::read(mac_dst.path().join("Album/cover.jpg")).unwrap(),
+        b"cover-bytes"
+    );
+    assert_eq!(
+        std::fs::read(mac_dst.path().join("Album/Sub/shot.jpg")).unwrap(),
+        b"shot-bytes"
+    );
+    assert!(mac_dst.path().join("EmptyPhoneDir").is_dir());
+    assert_eq!(
+        std::fs::read(mac_dst.path().join("single.txt")).unwrap(),
+        b"single-file"
+    );
+
+    // 2. Probe conflict and test Keep Both (Rename) + Skip without overwriting original
+    std::fs::write(mac_dst.path().join("single.txt"), b"existing-mac-version").unwrap();
+    let probe = mgr
+        .probe_conflicts(&PasteRequest {
+            items: vec![
+                TransferEndpoint::Android {
+                    device_id: serial.into(),
+                    path: format!("{s0}/single.txt"),
+                },
+                TransferEndpoint::Android {
+                    device_id: serial.into(),
+                    path: format!("{s0}/Album"),
+                },
+            ],
+            destination: TransferEndpoint::Local {
+                path: mac_dst.path().to_string_lossy().into_owned(),
+            },
+            cut: false,
+            conflict_policy: ConflictPolicy::Fail,
+        })
+        .await
+        .unwrap();
+    assert!(probe.iter().any(|c| c.name == "single.txt"));
+    assert!(probe.iter().any(|c| c.name == "cover.jpg"));
+
+    let rename_res = mgr
+        .paste(PasteRequest {
+            items: vec![TransferEndpoint::Android {
+                device_id: serial.into(),
+                path: format!("{s0}/single.txt"),
+            }],
+            destination: TransferEndpoint::Local {
+                path: mac_dst.path().to_string_lossy().into_owned(),
+            },
+            cut: false,
+            conflict_policy: ConflictPolicy::Rename,
+        })
+        .await
+        .unwrap();
+    let renamed_done = wait_transfer(&mgr, &rename_res.transfers[0].id).await;
+    assert_eq!(renamed_done.state, TransferState::Completed);
+    assert_eq!(
+        std::fs::read(mac_dst.path().join("single.txt")).unwrap(),
+        b"existing-mac-version"
+    );
+    assert_eq!(
+        std::fs::read(mac_dst.path().join("single (1).txt")).unwrap(),
+        b"single-file"
+    );
+
+    // 3. Copy Mac recursive folder + empty folder -> Android
+    let up_res = mgr
+        .paste(PasteRequest {
+            items: vec![
+                TransferEndpoint::Local {
+                    path: mac_src
+                        .path()
+                        .join("MacDocs")
+                        .to_string_lossy()
+                        .into_owned(),
+                },
+                TransferEndpoint::Local {
+                    path: mac_src
+                        .path()
+                        .join("MacEmpty")
+                        .to_string_lossy()
+                        .into_owned(),
+                },
+            ],
+            destination: TransferEndpoint::Android {
+                device_id: serial.into(),
+                path: s0.clone(),
+            },
+            cut: false,
+            conflict_policy: ConflictPolicy::Fail,
+        })
+        .await
+        .unwrap();
+    assert_eq!(up_res.created_dirs, 3);
+    assert_eq!(up_res.transfers.len(), 2);
+    for t in &up_res.transfers {
+        let done = wait_transfer(&mgr, &t.id).await;
+        assert_eq!(done.state, TransferState::Completed, "err={:?}", done.error);
+        assert!(done.verified);
+    }
+    assert_eq!(
+        std::fs::read(internal.path().join("MacDocs/notes.md")).unwrap(),
+        b"mac-notes"
+    );
+    assert_eq!(
+        std::fs::read(internal.path().join("MacDocs/Nested/spec.txt")).unwrap(),
+        b"nested-spec"
+    );
+    assert!(internal.path().join("MacEmpty").is_dir());
+
+    // 4. Cut Mac file & Mac folder -> Android (source deleted only after completion)
+    let cut_mac = mgr
+        .paste(PasteRequest {
+            items: vec![
+                TransferEndpoint::Local {
+                    path: mac_src
+                        .path()
+                        .join("local-move.bin")
+                        .to_string_lossy()
+                        .into_owned(),
+                },
+                TransferEndpoint::Local {
+                    path: mac_src
+                        .path()
+                        .join("MacDocs")
+                        .to_string_lossy()
+                        .into_owned(),
+                },
+            ],
+            destination: TransferEndpoint::Android {
+                device_id: serial.into(),
+                path: format!("{s0}/MacEmpty"),
+            },
+            cut: true,
+            conflict_policy: ConflictPolicy::Overwrite,
+        })
+        .await
+        .unwrap();
+    for t in &cut_mac.transfers {
+        let done = wait_transfer(&mgr, &t.id).await;
+        assert_eq!(done.state, TransferState::Completed);
+        assert!(done.source_deleted);
+    }
+    // Wait briefly for async folder cleanup
+    for _ in 0..40 {
+        if !mac_src.path().join("MacDocs").exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert!(!mac_src.path().join("local-move.bin").exists());
+    assert!(!mac_src.path().join("MacDocs").exists());
+    assert_eq!(
+        std::fs::read(internal.path().join("MacEmpty/local-move.bin")).unwrap(),
+        b"move-payload"
+    );
+    assert_eq!(
+        std::fs::read(internal.path().join("MacEmpty/MacDocs/Nested/spec.txt")).unwrap(),
+        b"nested-spec"
+    );
+
+    // 5. Failed transfer + retry after fixing destination / conflict
+    let fail_tx = mgr
+        .start_transfer(TransferRequest {
+            device_id: serial.into(),
+            direction: TransferDirection::Download,
+            local_path: mac_dst
+                .path()
+                .join("single.txt")
+                .to_string_lossy()
+                .into_owned(),
+            remote_path: format!("{s0}/single.txt"),
+            conflict_policy: ConflictPolicy::Fail,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let failed = wait_transfer(&mgr, &fail_tx.id).await;
+    assert_eq!(failed.state, TransferState::Failed);
+    std::fs::remove_file(mac_dst.path().join("single.txt")).unwrap();
+    let retried = mgr.retry_transfer(&failed.id).await.unwrap();
+    let retried_done = wait_transfer(&mgr, &retried.id).await;
+    assert_eq!(retried_done.state, TransferState::Completed);
+    assert_eq!(
+        std::fs::read(mac_dst.path().join("single.txt")).unwrap(),
+        b"single-file"
+    );
+
+    // 6. Cut safety on conflict Skip: Android source MUST remain untouched
+    std::fs::write(mac_dst.path().join("single.txt"), b"keep-me").unwrap();
+    let skip_cut = mgr
+        .paste(PasteRequest {
+            items: vec![TransferEndpoint::Android {
+                device_id: serial.into(),
+                path: format!("{s0}/single.txt"),
+            }],
+            destination: TransferEndpoint::Local {
+                path: mac_dst.path().to_string_lossy().into_owned(),
+            },
+            cut: true,
+            conflict_policy: ConflictPolicy::Skip,
+        })
+        .await
+        .unwrap();
+    let skip_done = wait_transfer(&mgr, &skip_cut.transfers[0].id).await;
+    assert_eq!(skip_done.state, TransferState::Completed);
+    assert!(!skip_done.source_deleted);
+    assert!(internal.path().join("single.txt").is_file());
+    assert_eq!(
+        std::fs::read(mac_dst.path().join("single.txt")).unwrap(),
+        b"keep-me"
+    );
+}
+
+#[tokio::test]
+async fn cut_preserves_source_on_failure_and_disconnect_errors_cleanly() {
+    let internal = tempfile::tempdir().unwrap();
+    let mac_src = tempfile::tempdir().unwrap();
+    let mac_dst = tempfile::tempdir().unwrap();
+    let serial = "db-test-disconnect-005";
+
+    std::fs::write(internal.path().join("keep.txt"), b"android-keep").unwrap();
+    std::fs::write(mac_src.path().join("mac-keep.txt"), b"mac-keep").unwrap();
+
+    let info = register_virtual_device(&VirtualDeviceConfig {
+        manufacturer: "OnePlus".into(),
+        model: "Disconnect Test".into(),
+        serial: serial.into(),
+        storages: vec![VirtualStorageConfig {
+            description: "Internal Storage".into(),
+            capacity: 64 * 1024 * 1024,
+            backing_dir: internal.path().to_path_buf(),
+            read_only: false,
+        }],
+        event_poll_interval: Duration::ZERO,
+        watch_backing_dirs: false,
+        ..Default::default()
+    });
+    let guard = VirtualDeviceGuard {
+        location_id: info.location_id,
+    };
+
+    let mgr = MtpManager::new(mac_dst.path().to_path_buf());
+    mgr.refresh_devices().await.unwrap();
+    let details = mgr.connect(serial).await.unwrap();
+    let s0 = details.storages[0].storage_key.clone();
+
+    // Put a conflicting target on device and Cut with Fail -> must preserve local Mac source
+    std::fs::write(internal.path().join("mac-keep.txt"), b"existing").unwrap();
+    let fail_cut = mgr
+        .start_transfer(TransferRequest {
+            device_id: serial.into(),
+            direction: TransferDirection::Upload,
+            local_path: mac_src
+                .path()
+                .join("mac-keep.txt")
+                .to_string_lossy()
+                .into_owned(),
+            remote_path: format!("{s0}/mac-keep.txt"),
+            conflict_policy: ConflictPolicy::Fail,
+            cut: true,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let failed = wait_transfer(&mgr, &fail_cut.id).await;
+    assert_eq!(failed.state, TransferState::Failed);
+    assert!(!failed.source_deleted);
+    assert!(mac_src.path().join("mac-keep.txt").is_file());
+
+    // Disconnect Android device and verify paste fails cleanly with DeviceDisconnected
+    drop(guard);
+    let _ = mgr.refresh_devices().await.unwrap();
+    let err = mgr
+        .paste(PasteRequest {
+            items: vec![TransferEndpoint::Local {
+                path: mac_src
+                    .path()
+                    .join("mac-keep.txt")
+                    .to_string_lossy()
+                    .into_owned(),
+            }],
+            destination: TransferEndpoint::Android {
+                device_id: serial.into(),
+                path: s0,
+            },
+            cut: true,
+            conflict_policy: ConflictPolicy::Overwrite,
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(err.class, ErrorClass::DeviceDisconnected);
+    assert!(mac_src.path().join("mac-keep.txt").is_file());
 }

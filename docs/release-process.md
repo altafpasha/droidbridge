@@ -3,9 +3,9 @@
 ## Pre-Release Consistency Checklist
 
 1. Confirm workspace version in [Cargo.toml](../Cargo.toml) (`[workspace.package].version`) matches:
-   - [docs/addons-entry.json](addons-entry.json) (`version` and download URLs)
+   - [addon/addons.json](../addon/addons.json) and [docs/addons-entry.json](addons-entry.json) (`version` and download URLs)
    - [CHANGELOG.md](../CHANGELOG.md) top release heading
-   - Git tag format `v<version>` (e.g., `v0.1.0`)
+   - Git tag format `v<version>` (e.g., `v0.1.1`)
 2. Verify [assets/Info.plist](../assets/Info.plist) keeps `__VERSION__` placeholder intact (substituted by `scripts/package-macos.sh`) and `CFBundleIconFile` resolves `AppIcon.icns`.
 3. Run full local checks and build both architectures cleanly:
    ```sh

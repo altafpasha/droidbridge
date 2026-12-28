@@ -264,6 +264,31 @@ async fn json_rpc_server_auth_and_end_to_end_virtual_mtp() {
         let state = call("db.getState", json!({}));
         assert_eq!(state["result"]["transfers"].as_array().unwrap().len(), 2);
 
+        // Verify db.probeConflicts & db.paste over JSON-RPC
+        let probe = call("db.probeConflicts", json!({
+            "items": [{ "transport": "android", "device_id": serial, "path": format!("{skey}/readme.txt") }],
+            "destination": { "transport": "local", "path": downloads.path().to_string_lossy() },
+            "cut": false,
+            "conflict_policy": "fail"
+        }));
+        assert_eq!(probe["result"].as_array().unwrap().len(), 0);
+
+        let pasted = call("db.paste", json!({
+            "items": [{ "transport": "android", "device_id": serial, "path": format!("{skey}/readme.txt") }],
+            "destination": { "transport": "local", "path": downloads.path().to_string_lossy() },
+            "cut": false,
+            "conflict_policy": "overwrite"
+        }));
+        let paste_tx_id = pasted["result"]["transfers"][0]["id"].as_str().unwrap().to_string();
+        for _ in 0..80 {
+            let st = call("db.getTransfer", json!({ "transfer_id": &paste_tx_id }));
+            if st["result"]["state"] == "completed" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert_eq!(std::fs::read(downloads.path().join("readme.txt")).unwrap(), b"droidbridge");
+
         let del = call("db.delete", json!({ "device_id": serial, "path": format!("{skey}/CameraRoll") }));
         assert_eq!(del["result"]["deleted"], true);
 

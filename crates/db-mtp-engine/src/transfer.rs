@@ -68,6 +68,11 @@ impl TransferMachine {
         filename: String,
         now_ms: i64,
     ) -> Self {
+        let (source_label, destination_label) = match direction {
+            TransferDirection::Download => (remote_path.clone(), local_path.clone()),
+            TransferDirection::Upload => (local_path.clone(), remote_path.clone()),
+            TransferDirection::DeviceToDevice => (local_path.clone(), remote_path.clone()),
+        };
         Self {
             record: TransferRecord {
                 id,
@@ -76,6 +81,12 @@ impl TransferMachine {
                 local_path,
                 remote_path,
                 filename,
+                source_label,
+                destination_label,
+                cut: false,
+                verified: false,
+                source_deleted: false,
+                warning: None,
                 bytes_transferred: 0,
                 total_bytes: None,
                 speed_bps: 0,
@@ -88,12 +99,36 @@ impl TransferMachine {
         }
     }
 
+    pub fn set_cut(&mut self, cut: bool) {
+        self.record.cut = cut;
+    }
+
+    pub fn set_labels(&mut self, source_label: String, destination_label: String) {
+        self.record.source_label = source_label;
+        self.record.destination_label = destination_label;
+    }
+
+    pub fn mark_verified(&mut self) {
+        self.record.verified = true;
+    }
+
+    pub fn mark_source_deleted(&mut self) {
+        self.record.source_deleted = true;
+    }
+
+    pub fn set_warning(&mut self, warning: String) {
+        self.record.warning = Some(warning);
+    }
+
     pub fn record(&self) -> &TransferRecord {
         &self.record
     }
 
     pub fn update_resolved_local(&mut self, local_path: &std::path::Path) {
         self.record.local_path = local_path.to_string_lossy().into_owned();
+        if self.record.direction == TransferDirection::Download {
+            self.record.destination_label = self.record.local_path.clone();
+        }
         if let Some(name) = local_path.file_name().and_then(|s| s.to_str()) {
             self.record.filename = name.to_string();
         }
@@ -101,6 +136,12 @@ impl TransferMachine {
 
     pub fn update_resolved_remote(&mut self, remote_path: String, filename: String) {
         self.record.remote_path = remote_path;
+        if matches!(
+            self.record.direction,
+            TransferDirection::Upload | TransferDirection::DeviceToDevice
+        ) {
+            self.record.destination_label = self.record.remote_path.clone();
+        }
         self.record.filename = filename;
     }
 
