@@ -31,7 +31,7 @@ sed "s/__VERSION__/$VERSION/g" assets/Info.plist > "$APP/Contents/Info.plist"
 
 # Build AppIcon.icns via AppKit/CoreGraphics
 if command -v swift >/dev/null 2>&1; then
-    swift -module-cache-path /tmp/swift-cache scripts/make_icon.swift assets/branding/icon.svg "$APP/Contents/Resources/AppIcon.icns"
+    swift -module-cache-path /tmp/swift-cache scripts/make_icon.swift assets/branding/icon-source.png "$APP/Contents/Resources/AppIcon.icns"
 fi
 
 cp LICENSE README.md PRIVACY.md THIRD-PARTY-NOTICES.md "$STAGE/"

@@ -1,31 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="112" viewBox="0 0 520 112" role="img" aria-label="DroidBridge Logo (Light Mode)">
   <defs>
     <linearGradient id="tileBg" x1="0.5" y1="0" x2="0.5" y2="1">
-      <stop offset="0%" stop-color="#28282C"/>
-      <stop offset="100%" stop-color="#0B0B0D"/>
+      <stop offset="0%" stop-color="#1E1E24"/>
+      <stop offset="100%" stop-color="#09090C"/>
     </linearGradient>
-    <radialGradient id="warmGlow" cx="0.5" cy="0.5" r="0.44">
-      <stop offset="0%" stop-color="#FF8C3B" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#0B0B0D" stop-opacity="0"/>
+    <radialGradient id="warmGlow" cx="0.5" cy="0.52" r="0.46">
+      <stop offset="0%" stop-color="#FF8C2B" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#09090C" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="archGrad" x1="0.2" y1="0" x2="0.8" y2="1">
-      <stop offset="0%" stop-color="#FFC288"/>
-      <stop offset="50%" stop-color="#FF8432"/>
-      <stop offset="100%" stop-color="#EA580C"/>
+    <linearGradient id="amberGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFC53D"/>
+      <stop offset="50%" stop-color="#FF8A1E"/>
+      <stop offset="100%" stop-color="#EA4B05"/>
     </linearGradient>
-    <linearGradient id="deckGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FF9A4D"/>
-      <stop offset="100%" stop-color="#C2410C"/>
+    <linearGradient id="usbStemGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FF6D0A"/>
+      <stop offset="100%" stop-color="#FF6D0A" stop-opacity="0"/>
     </linearGradient>
   </defs>
   <g transform="translate(8,8) scale(0.375)">
-    <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#tileBg)"/>
-    <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#warmGlow)"/>
-    <rect x="13" y="13" width="230" height="230" rx="51" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
-    <path d="M 64 136 C 78 66, 178 66, 192 136" fill="none" stroke="url(#archGrad)" stroke-width="19" stroke-linecap="round"/>
-    <rect x="64" y="146" width="22" height="42" rx="11" fill="url(#deckGrad)"/>
-    <rect x="170" y="146" width="22" height="42" rx="11" fill="url(#deckGrad)"/>
-    <rect x="48" y="136" width="160" height="20" rx="10" fill="url(#archGrad)"/>
+    <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#tileBg)"/>
+    <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#warmGlow)"/>
+    <rect x="9" y="9" width="238" height="238" rx="53" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
+    <line x1="86" y1="48" x2="100" y2="68" stroke="url(#amberGrad)" stroke-width="7" stroke-linecap="round"/>
+    <line x1="170" y1="48" x2="156" y2="68" stroke="url(#amberGrad)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M 68 112 A 60 54 0 0 1 188 112 C 154 98, 102 98, 68 112 Z" fill="url(#amberGrad)"/>
+    <circle cx="102" cy="86" r="7.5" fill="#141418"/>
+    <circle cx="154" cy="86" r="7.5" fill="#141418"/>
+    <path d="M 38 142 C 74 102, 182 102, 218 142 L 218 182 L 188 182 C 180 132, 76 132, 68 182 L 38 182 Z" fill="url(#amberGrad)"/>
+    <rect x="114" y="136" width="28" height="21" rx="3" fill="url(#amberGrad)"/>
+    <rect x="119" y="142" width="6" height="6" rx="1" fill="#141418"/>
+    <rect x="131" y="142" width="6" height="6" rx="1" fill="#141418"/>
+    <path d="M 109 156 L 147 156 L 147 171 C 147 180, 140 186, 128 186 C 116 186, 109 180, 109 171 Z" fill="url(#amberGrad)"/>
+    <rect x="124" y="185" width="8" height="26" rx="4" fill="url(#usbStemGrad)"/>
   </g>
   <text x="124" y="61" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="38" font-weight="700" letter-spacing="-0.8" fill="#18181B">DroidBridge</text>
   <text x="125" y="86" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="15" font-weight="500" fill="#52525B">Android MTP for macOS &amp; RustyFiles</text>

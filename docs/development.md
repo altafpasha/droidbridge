@@ -34,10 +34,10 @@ cargo run -p droidbridge -- serve --data /tmp/db-dev --downloads ~/Downloads
 python3 scripts/verify-addons-entry.py docs/addons-entry.json --dist-dir dist
 ```
 
-Re-render brand PNGs from `scripts/make_icon.swift` when editing icon geometry:
+Re-render brand PNGs from `scripts/make_icon.swift` when updating `assets/branding/icon-source.png`:
 
 ```sh
-swift scripts/make_icon.swift --png assets/branding/icon.svg assets/branding/icon.png 256
+swift scripts/make_icon.swift --png assets/branding/icon-source.png assets/branding/icon.png 256
 cp assets/branding/icon.png assets/droidbridge-256.png
 ```
 

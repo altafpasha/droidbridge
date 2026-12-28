@@ -1,23 +1,38 @@
-// Builds DroidBridge's macOS .icns icon (or high-DPI PNG) using crisp CoreGraphics gradients
-// matching the canonical vector geometry in assets/branding/icon.svg.
+// Builds DroidBridge's macOS .icns icon (or high-DPI PNG) from the master PNG
+// (assets/branding/icon-source.png) or canonical SVG fallback.
 //
 // Usage:
-//   swift scripts/make_icon.swift <source.svg> <out.icns>
-//   swift scripts/make_icon.swift --png <source.svg> <out.png> [px]
+//   swift scripts/make_icon.swift <source.png|source.svg> <out.icns>
+//   swift scripts/make_icon.swift --png <source.png|source.svg> <out.png> [px]
 import AppKit
 import CoreGraphics
 
 let args = CommandLine.arguments
 let isPng = args.count >= 4 && args[1] == "--png"
 guard (isPng && (args.count == 4 || args.count == 5)) || (!isPng && args.count == 3) else {
-    FileHandle.standardError.write("usage: make_icon.swift [--png] <source.svg> <out> [px]\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: make_icon.swift [--png] <source> <out> [px]\n".data(using: .utf8)!)
     exit(1)
 }
+let src = URL(fileURLWithPath: isPng ? args[2] : args[1])
 let out = URL(fileURLWithPath: isPng ? args[3] : args[2])
 
 func srgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1.0) -> CGColor {
     CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [r, g, b, a])!
 }
+
+let sourceCGImage: CGImage? = {
+    guard src.pathExtension.lowercased() == "png" else { return nil }
+    guard let img = NSImage(contentsOf: src),
+          let cgImg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+        FileHandle.standardError.write("error: failed to load PNG \(src.path)\n".data(using: .utf8)!)
+        exit(1)
+    }
+    // Trim the outer black border framing the dark rounded tile in the 1254x1254 source PNG.
+    if cgImg.width == 1254 && cgImg.height == 1254 {
+        return cgImg.cropping(to: CGRect(x: 17, y: 8, width: 1220, height: 1220)) ?? cgImg
+    }
+    return cgImg
+}()
 
 func render(_ px: Int, fullBleed: Bool = false) -> Data {
     let rep = NSBitmapImageRep(
@@ -39,13 +54,40 @@ func render(_ px: Int, fullBleed: Bool = false) -> Data {
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 
     let s = CGFloat(px) / 256.0
-    let tileMargin: CGFloat = fullBleed ? 12.0 * s : 24.0 * s
+    let tileMargin: CGFloat = fullBleed ? 4.0 * s : 24.0 * s
     let tileSide = CGFloat(px) - 2.0 * tileMargin
-    let tileRadius: CGFloat = tileSide * (52.0 / 232.0)
+    let tileRadius: CGFloat = tileSide * 0.2237
     let tileRect = CGRect(x: tileMargin, y: tileMargin, width: tileSide, height: tileSide)
-
-    // 1. Rounded-square dark charcoal background
     let tilePath = CGPath(roundedRect: tileRect, cornerWidth: tileRadius, cornerHeight: tileRadius, transform: nil)
+
+    if let cgImg = sourceCGImage {
+        cg.saveGState()
+        cg.addPath(tilePath)
+        cg.clip()
+        cg.interpolationQuality = .high
+        cg.draw(cgImg, in: tileRect)
+        cg.restoreGState()
+
+        cg.saveGState()
+        let borderInset = tileMargin + max(0.5, 0.75 * s)
+        let borderRect = CGRect(
+            x: borderInset,
+            y: borderInset,
+            width: CGFloat(px) - 2.0 * borderInset,
+            height: CGFloat(px) - 2.0 * borderInset
+        )
+        let borderRadius = max(2.0, tileRadius - max(0.5, 0.75 * s))
+        cg.addPath(CGPath(roundedRect: borderRect, cornerWidth: borderRadius, cornerHeight: borderRadius, transform: nil))
+        cg.setStrokeColor(srgb(1, 1, 1, 0.10))
+        cg.setLineWidth(max(1.0, 1.5 * s))
+        cg.strokePath()
+        cg.restoreGState()
+
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])!
+    }
+
+    // Fallback geometric rendering when invoked with an SVG source
     cg.saveGState()
     cg.addPath(tilePath)
     cg.clip()
@@ -62,7 +104,6 @@ func render(_ px: Int, fullBleed: Bool = false) -> Data {
         options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
     )
 
-    // 2. Warm radial ambient glow behind the bridge
     let center = CGPoint(x: CGFloat(px) * 0.5, y: CGFloat(px) * 0.5)
     let glowGrad = CGGradient(
         colorsSpace: cs,
@@ -83,24 +124,6 @@ func render(_ px: Int, fullBleed: Bool = false) -> Data {
     )
     cg.restoreGState()
 
-    // Specular 1 px hairline border
-    cg.saveGState()
-    let borderInset = tileMargin + max(1.0, s)
-    let borderRect = CGRect(x: borderInset, y: borderInset, width: CGFloat(px) - 2.0 * borderInset, height: CGFloat(px) - 2.0 * borderInset)
-    let borderRadius = max(2.0, tileRadius - max(1.0, s))
-    cg.addPath(CGPath(roundedRect: borderRect, cornerWidth: borderRadius, cornerHeight: borderRadius, transform: nil))
-    cg.setStrokeColor(srgb(1, 1, 1, 0.11))
-    cg.setLineWidth(max(1.0, 1.6 * s))
-    cg.strokePath()
-    cg.restoreGState()
-
-    let scale = tileSide / 232.0
-    let originX = tileMargin - 12.0 * scale
-    let originY = tileMargin - 12.0 * scale
-    func pt(_ x: CGFloat, _ yTopDown: CGFloat) -> CGPoint {
-        CGPoint(x: originX + x * scale, y: CGFloat(px) - (originY + yTopDown * scale))
-    }
-
     let archGrad = CGGradient(
         colorsSpace: cs,
         colors: [
@@ -110,66 +133,19 @@ func render(_ px: Int, fullBleed: Bool = false) -> Data {
         ] as CFArray,
         locations: [0.0, 0.50, 1.0]
     )!
-    let deckGrad = CGGradient(
-        colorsSpace: cs,
-        colors: [
-            srgb(1.0, 0x9A / 255, 0x4D / 255),
-            srgb(0xC2 / 255, 0x41 / 255, 0x0C / 255),
-        ] as CFArray,
-        locations: [0.0, 1.0]
-    )!
-
-    // 3. Sweeping overhead bridge arch
+    let scale = tileSide / 232.0
+    let originX = tileMargin - 12.0 * scale
+    let originY = tileMargin - 12.0 * scale
+    func pt(_ x: CGFloat, _ yTopDown: CGFloat) -> CGPoint {
+        CGPoint(x: originX + x * scale, y: CGFloat(px) - (originY + yTopDown * scale))
+    }
     cg.saveGState()
     let arch = CGMutablePath()
     arch.move(to: pt(64, 136))
     arch.addCurve(to: pt(192, 136), control1: pt(78, 66), control2: pt(178, 66))
-    let strokedArch = arch.copy(
-        strokingWithWidth: 19.0 * scale,
-        lineCap: .round,
-        lineJoin: .round,
-        miterLimit: 4
-    )
-    cg.addPath(strokedArch)
+    cg.addPath(arch.copy(strokingWithWidth: 19.0 * scale, lineCap: .round, lineJoin: .round, miterLimit: 4))
     cg.clip()
-    cg.drawLinearGradient(
-        archGrad,
-        start: pt(64, 72),
-        end: pt(192, 140),
-        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-    )
-    cg.restoreGState()
-
-    // 4. Left & right grounded support piers beneath deck
-    for leftX in [CGFloat(64.0), CGFloat(170.0)] {
-        cg.saveGState()
-        let bl = pt(leftX, 188)
-        let tr = pt(leftX + 22, 146)
-        let rect = CGRect(x: bl.x, y: bl.y, width: tr.x - bl.x, height: tr.y - bl.y)
-        cg.addPath(CGPath(roundedRect: rect, cornerWidth: 11.0 * scale, cornerHeight: 11.0 * scale, transform: nil))
-        cg.clip()
-        cg.drawLinearGradient(
-            deckGrad,
-            start: pt(leftX, 146),
-            end: pt(leftX, 188),
-            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-        )
-        cg.restoreGState()
-    }
-
-    // 5. Continuous horizontal transfer bridge deck
-    cg.saveGState()
-    let deckBL = pt(48, 156)
-    let deckTR = pt(208, 136)
-    let deckRect = CGRect(x: deckBL.x, y: deckBL.y, width: deckTR.x - deckBL.x, height: deckTR.y - deckBL.y)
-    cg.addPath(CGPath(roundedRect: deckRect, cornerWidth: 10.0 * scale, cornerHeight: 10.0 * scale, transform: nil))
-    cg.clip()
-    cg.drawLinearGradient(
-        archGrad,
-        start: pt(48, 136),
-        end: pt(208, 156),
-        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-    )
+    cg.drawLinearGradient(archGrad, start: pt(64, 72), end: pt(192, 140), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     cg.restoreGState()
 
     NSGraphicsContext.restoreGraphicsState()
