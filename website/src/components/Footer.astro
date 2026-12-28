@@ -2,68 +2,38 @@
 import { SITE } from '../data/site';
 ---
 
-<footer class="border-t border-[var(--border)] bg-[var(--bg-subtle)] mt-20">
-  <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-    <div class="grid grid-cols-1 gap-10 md:grid-cols-4">
-      <div class="md:col-span-1">
-        <a href="/" class="inline-flex items-center gap-2.5 text-[var(--text)]">
-          <img src="/images/icon.svg" alt="DroidBridge icon" width="26" height="26" class="h-6.5 w-6.5 rounded-md" />
-          <span class="font-semibold text-base">{SITE.name}</span>
+<footer class="border-t border-[var(--divider)] bg-[var(--bg-subtle)] mt-24">
+  <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
+      <div>
+        <a href="/" class="inline-flex items-center gap-2.5 text-[var(--text)] no-underline">
+          <img src="/images/icon.svg" alt="DroidBridge icon" width="24" height="24" class="h-6 w-6 rounded-md" />
+          <span class="font-semibold text-sm tracking-tight">{SITE.name}</span>
         </a>
-        <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-          Open-source macOS Android USB MTP file manager written in Rust. Zero telemetry, zero cloud accounts.
+        <p class="mt-2 max-w-sm text-xs leading-relaxed text-[var(--text-secondary)]">
+          Open-source macOS USB MTP file manager written in Rust. Zero telemetry, zero cloud accounts.
         </p>
       </div>
 
-      <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">Product</h3>
-        <ul class="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
-          <li><a href="/features/" class="hover:text-[var(--text)]">Features</a></li>
-          <li><a href="/download/" class="hover:text-[var(--text)]">Download for macOS</a></li>
-          <li><a href="/faq/" class="hover:text-[var(--text)]">FAQ</a></li>
-          <li><a href="/contributing/" class="hover:text-[var(--text)]">Contributing</a></li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">Documentation</h3>
-        <ul class="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
-          <li><a href="/docs/getting-started/" class="hover:text-[var(--text)]">Getting Started</a></li>
-          <li><a href="/docs/installation/" class="hover:text-[var(--text)]">Installation</a></li>
-          <li><a href="/docs/file-transfers/" class="hover:text-[var(--text)]">File Transfers</a></li>
-          <li><a href="/docs/rustyfiles-integration/" class="hover:text-[var(--text)]">RustyFiles Integration</a></li>
-          <li><a href="/docs/troubleshooting/" class="hover:text-[var(--text)]">Troubleshooting</a></li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">Project Links</h3>
-        <ul class="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
-          <li>
-            <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">
-              GitHub Repository
-            </a>
-          </li>
-          <li>
-            <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">
-              GitHub Releases (v0.1.1)
-            </a>
-          </li>
-          <li>
-            <a href="/docs/security/" class="hover:text-[var(--text)]">Security &amp; Privacy</a>
-          </li>
-          <li>
-            <a href={SITE.rustyfilesRepoUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">
-              RustyFiles Project
-            </a>
-          </li>
-        </ul>
-      </div>
+      <nav aria-label="Footer navigation" class="flex flex-wrap gap-x-6 gap-y-2.5 text-xs text-[var(--text-secondary)]">
+        <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">GitHub</a>
+        <a href="/docs/" class="hover:text-[var(--text)]">Documentation</a>
+        <a href={SITE.releasesUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">Releases</a>
+        <a href="/contributing/" class="hover:text-[var(--text)]">Contributing</a>
+        <a href={`${SITE.repoUrl}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">MIT License</a>
+        <a href="/faq/" class="hover:text-[var(--text)]">FAQ</a>
+      </nav>
     </div>
 
-    <div class="mt-10 flex flex-col items-start justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center">
-      <p>MIT Licensed · Built by DroidBridge Contributors · Static site hosted on GitHub Pages</p>
-      <p>macOS 13.0+ (<code>arm64</code> &amp; cross-compiled <code>x86_64</code>) · USB MTP only</p>
+    <div class="mt-8 flex flex-col items-start justify-between gap-3 border-t border-[var(--divider)] pt-6 text-[11px] text-[var(--text-muted)] sm:flex-row sm:items-center">
+      <p>
+        Hosted on GitHub Pages · Published at{' '}
+        <a href="https://droidbridge.codesec.me" class="text-[var(--accent-text)] hover:underline">
+          droidbridge.codesec.me
+        </a>{' '}
+        (CodeSec)
+      </p>
+      <p>macOS 13.0+ · Apple Silicon &amp; cross-compiled Intel · USB MTP</p>
     </div>
   </div>
 </footer>

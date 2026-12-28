@@ -44,7 +44,7 @@ const breadcrumbs = [
 
       <div class="card-surface rounded-2xl p-6 sm:p-8">
         <h2 class="text-xl font-bold text-[var(--text)]">Required Local Verification</h2>
-        <pre class="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-[#0d0f15] p-4 font-mono text-xs text-slate-200 leading-relaxed"><code>cargo fmt --all -- --check
+        <pre class="mt-4 overflow-x-auto rounded-xl border border-[var(--border)] bg-[#100f0e] p-4 font-mono text-xs text-[#f4eee9] leading-relaxed"><code>cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 python3 scripts/check-docs.py

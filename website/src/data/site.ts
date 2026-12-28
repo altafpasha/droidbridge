@@ -24,10 +24,9 @@ export const SITE = {
 
 export const HEADER_LINKS: NavLink[] = [
   { label: 'Features', href: '/features/' },
-  { label: 'Docs', href: '/docs/' },
-  { label: 'Download', href: '/download/' },
-  { label: 'FAQ', href: '/faq/' },
-  { label: 'Contributing', href: '/contributing/' },
+  { label: 'How it works', href: '/#how-it-works' },
+  { label: 'RustyFiles', href: '/docs/rustyfiles-integration/' },
+  { label: 'Documentation', href: '/docs/' },
 ];
 
 export const DOC_SECTIONS_ORDER = [

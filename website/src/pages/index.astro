@@ -2,6 +2,41 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE } from '../data/site';
 import { LATEST_RELEASE } from '../data/release';
+
+const glassFeatures = [
+  {
+    title: 'USB MTP connectivity',
+    body: 'Direct user-space USB MTP sessions via mtp-rs and nusb with hotplug watching, lock detection, and ExclusiveAccess diagnostics.',
+  },
+  {
+    title: 'File and folder management',
+    body: 'Browse Internal shared storage and exposed SD volumes, create folders, rename items, inspect metadata, and delete cleanly.',
+  },
+  {
+    title: 'Streaming transfers',
+    body: 'Transfers read and write in 256 KiB chunks through .dbpart staging files without buffering multi-gigabyte media in RAM.',
+  },
+  {
+    title: 'Transfer monitoring',
+    body: 'Track active bytes, speed, ETA, conflict resolution policies (Replace, Keep Both, Skip, Cancel), retry state, and cancellation.',
+  },
+  {
+    title: 'Copy and paste',
+    body: 'Right-click context menus, macOS keyboard shortcuts (⌘C, ⌘X, ⌘V), recursive folder trees, and post-verification Cut cleanup.',
+  },
+  {
+    title: 'Open-source architecture',
+    body: 'Cleanly split across db-mtp-engine, droidbridge JSON-RPC daemon, and droidbridge-window under the MIT license.',
+  },
+];
+
+const techStrip = [
+  { label: 'Rust', detail: 'Edition 2024' },
+  { label: 'macOS', detail: '13.0+ Native' },
+  { label: 'USB MTP', detail: 'User-space IOKit' },
+  { label: 'Open Source', detail: 'MIT License' },
+  { label: 'GitHub', detail: 'altafpasha/droidbridge' },
+];
 ---
 
 <BaseLayout
@@ -11,288 +46,402 @@ import { LATEST_RELEASE } from '../data/release';
   includeSoftwareSchema={true}
   breadcrumbs={[{ name: 'Home', url: '/' }]}
 >
-  <!-- 1. Hero -->
-  <section class="hero-backdrop relative border-b border-[var(--border)]">
-    <div class="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
+  <!-- 1 & 2. Cinematic Centred Hero + Product Screenshot Showcase -->
+  <section class="hero-stage relative -mt-16 pt-28 pb-20 sm:pt-36 sm:pb-28 border-b border-[var(--divider)]">
+    <!-- Subtle architectural grid + glowing corner nodes (matches Aligno reference) -->
+    <div class="hero-grid-overlay pointer-events-none absolute inset-0" aria-hidden="true"></div>
+
+    <div class="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
       <div class="mx-auto max-w-3xl text-center">
-        <div class="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3.5 py-1 text-xs font-medium text-[var(--accent-text)]">
-          <span class="h-1.5 w-1.5 rounded-full bg-[#a855f7]" aria-hidden="true"></span>
-          <span>v{LATEST_RELEASE.version} · Open-source MIT · macOS 13.0+</span>
+        <div class="anim-fade-up inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3.5 py-1 text-[11px] font-medium tracking-[0.14em] uppercase text-[var(--accent-text)]">
+          <span class="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true"></span>
+          <span>OPEN SOURCE · macOS ANDROID FILE MANAGER</span>
         </div>
 
-        <h1 class="mt-6 font-[var(--font-display)] text-4xl font-bold tracking-tight text-[var(--text)] sm:text-6xl">
-          Your Android phone. Right inside your Mac.
+        <h1 class="anim-fade-up anim-delay-1 mt-7 font-[var(--font-display)] text-4xl font-semibold tracking-tight text-[var(--text)] sm:text-6xl lg:text-[4.25rem] lg:leading-[1.06]">
+          Your Android.<br />
+          <span class="text-[#F2B8A9] editorial-italic font-normal">Right inside</span> your Mac.
         </h1>
 
-        <p class="mt-6 text-lg leading-relaxed text-[var(--text-secondary)] sm:text-xl">
-          An open-source macOS Android file manager. Browse your phone, transfer files and manage storage through a native desktop experience.
+        <p class="anim-fade-up anim-delay-2 mx-auto mt-6 max-w-xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+          Browse your Android storage, move files and manage your phone through a native macOS experience.
         </p>
 
-        <div class="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+        <div class="anim-fade-up anim-delay-3 mt-8 flex flex-wrap items-center justify-center gap-3.5">
           <a href="/download/" class="btn-primary">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" x2="12" y1="15" y2="3" />
-            </svg>
             Download for macOS
           </a>
           <a href="/docs/" class="btn-secondary">
-            Explore documentation
-          </a>
-          <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer" class="btn-secondary">
-            View on GitHub
+            Explore Documentation
           </a>
         </div>
+      </div>
 
-        <p class="mt-4 text-xs text-[var(--text-muted)]">
-          USB MTP only · Tested on Apple Silicon with physical OnePlus 13R hardware · Zero telemetry
-        </p>
+      <!-- Product Screenshot Showcase -->
+      <div class="relative mx-auto mt-14 max-w-5xl anim-fade-up anim-delay-3">
+        <!-- Warm copper ambient glow behind screenshot -->
+        <div
+          class="anim-aura pointer-events-none absolute -inset-x-6 -top-8 bottom-4 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(167,93,54,0.34),rgba(214,139,96,0.12)_45%,transparent_72%)] blur-2xl"
+          aria-hidden="true"
+        ></div>
+
+        <!-- Floating Glass Chips (desktop edge overlay, stacked neatly on mobile) -->
+        <div class="mb-4 flex flex-wrap items-center justify-center gap-2 lg:mb-0">
+          <div class="floating-chip anim-float inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text)] lg:absolute lg:-left-5 lg:top-8 lg:z-20">
+            <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+            <span>USB MTP Connected</span>
+          </div>
+
+          <div class="floating-chip anim-float-alt inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text)] lg:absolute lg:-right-5 lg:top-1/3 lg:z-20">
+            <span class="h-2 w-2 rounded-full bg-[#F2B8A9]" aria-hidden="true"></span>
+            <span>Fast File Transfers</span>
+          </div>
+
+          <div class="floating-chip anim-float inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text)] lg:absolute lg:left-8 lg:-bottom-4 lg:z-20">
+            <span class="h-2 w-2 rounded-full bg-[#D68B60]" aria-hidden="true"></span>
+            <span>Native macOS Experience</span>
+          </div>
+        </div>
+
+        <figure class="relative overflow-hidden rounded-[22px] border border-white/15 bg-[#100F0E] shadow-[var(--shadow-glow)] lg:[transform:perspective(1600px)_rotateX(1deg)]">
+          <div class="flex items-center justify-between border-b border-white/10 bg-[#141210]/90 px-4 py-2.5 text-[11px] text-[var(--text-secondary)]">
+            <div class="flex items-center gap-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-[#d68b60]/70" aria-hidden="true"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-white/25" aria-hidden="true"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-white/15" aria-hidden="true"></span>
+              <span class="ml-2 font-mono text-[var(--text)]">OnePlus 13R · 00010001</span>
+            </div>
+            <span class="hidden sm:inline font-mono text-[var(--text-muted)]">USB MTP · v{LATEST_RELEASE.version}</span>
+          </div>
+
+          <img
+            src="/images/preview-rustyfiles.png"
+            alt="Authentic screenshot of DroidBridge browsing OnePlus 13R internal storage over USB MTP on macOS"
+            class="block w-full h-auto"
+            loading="eager"
+          />
+          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#080807]/55 to-transparent" aria-hidden="true"></div>
+        </figure>
       </div>
     </div>
   </section>
 
-  <!-- 2. Product Screenshots -->
-  <section aria-labelledby="section-screenshots" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">Authentic Preview</p>
-        <h2 id="section-screenshots" class="mt-1 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
-          Native browsing on your Mac
-        </h2>
-      </div>
-      <p class="max-w-md text-sm text-[var(--text-secondary)]">
-        Captured directly on macOS with a physical OnePlus 13R connected over USB in File Transfer (MTP) mode.
+  <!-- 3. Minimal Trust & Technology Strip -->
+  <section aria-label="Technology foundation" class="border-b border-[var(--divider)] bg-[var(--bg-subtle)]/50">
+    <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <p class="text-center text-[11px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+        Built with open native primitives
       </p>
-    </div>
-
-    <figure class="mt-8 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-[var(--shadow-glow)]">
-      <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs text-[var(--text-muted)]">
-        <div class="flex items-center gap-2">
-          <span class="h-2.5 w-2.5 rounded-full bg-rose-500/80" aria-hidden="true"></span>
-          <span class="h-2.5 w-2.5 rounded-full bg-amber-400/80" aria-hidden="true"></span>
-          <span class="h-2.5 w-2.5 rounded-full bg-emerald-500/80" aria-hidden="true"></span>
-          <span class="ml-2 font-mono text-[var(--text-secondary)]">OnePlus 13R · 00010001 (Internal shared storage)</span>
-        </div>
-        <span class="hidden sm:inline font-mono">USB MTP · 127.0.0.1 JSON-RPC</span>
+      <div class="mt-5 grid grid-cols-2 gap-4 text-center sm:grid-cols-5">
+        {techStrip.map((item) => (
+          <div class="flex flex-col items-center justify-center rounded-xl border border-transparent py-2 text-[var(--text-secondary)]">
+            <span class="text-sm font-semibold tracking-tight text-[var(--text)]">{item.label}</span>
+            <span class="mt-0.5 text-[11px] text-[var(--text-muted)]">{item.detail}</span>
+          </div>
+        ))}
       </div>
-      <img
-        src="/images/preview-rustyfiles.png"
-        alt="DroidBridge browsing a physical OnePlus 13R over USB MTP inside the RustyFiles macOS host integration"
-        class="w-full h-auto block"
-        loading="eager"
-      />
-      <figcaption class="border-t border-[var(--border)] px-4 py-3 text-xs text-[var(--text-secondary)]">
-        Real screenshot showing Android storage enumeration, folder navigation, upload/new-folder controls, and sidebar presence via the macOS host adapter. You can also launch the standalone GPUI app (<code class="text-[var(--accent-text)]">DroidBridge.app</code>) directly.
-      </figcaption>
-    </figure>
+    </div>
   </section>
 
-  <!-- 3. USB MTP Connectivity -->
-  <section aria-labelledby="section-usb-mtp" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 border-t border-[var(--border)]">
-    <div class="grid gap-10 lg:grid-cols-2 lg:items-center">
+  <!-- 4. Alternating Editorial Feature Sections -->
+  <section id="how-it-works" class="ambient-copper-section mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8 space-y-24 sm:space-y-32">
+    <!-- Section A: Move files. Stay in control. -->
+    <div class="relative z-10 grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">USB MTP Transport</p>
-        <h2 id="section-usb-mtp" class="mt-2 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
-          Built on a pure-Rust USB MTP engine
+        <p class="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Transfer Pipeline</p>
+        <h2 class="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+          <span class="editorial-italic text-[#F2B8A9] font-normal">Move files.</span> Stay in control.
         </h2>
         <p class="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
-          Instead of brittle shell wrappers or legacy kernel extensions, <code class="font-mono text-[var(--accent-text)]">db-mtp-engine</code> communicates with Android endpoints directly in user space via <code class="font-mono">mtp-rs</code> and <code class="font-mono">nusb</code>.
+          Transfer files between Android and macOS with a native desktop workflow designed for speed and simplicity.
         </p>
-        <ul class="mt-6 space-y-3 text-sm text-[var(--text-secondary)]">
-          <li class="flex gap-3">
-            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true"></span>
-            <span><strong class="text-[var(--text)]">Live USB discovery &amp; hotplug:</strong> Detects device arrivals/removals cleanly and ignores non-MTP Charge-only or MIDI functions.</span>
+        <ul class="mt-6 space-y-2.5 text-sm text-[var(--text-secondary)]">
+          <li class="flex items-start gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0" aria-hidden="true"></span>
+            <span>Streams large files in <code class="font-mono text-[var(--accent-text)]">256 KiB</code> chunks via <code class="font-mono">.dbpart</code> atomic staging without loading files into RAM.</span>
           </li>
-          <li class="flex gap-3">
-            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true"></span>
-            <span><strong class="text-[var(--text)]">Clear lock &amp; contention errors:</strong> Surfaces actionable diagnostics when a phone is locked or another macOS app (<code class="font-mono">ptpcamerad</code>, Photos, Image Capture, MacDroid) holds exclusive USB access.</span>
-          </li>
-          <li class="flex gap-3">
-            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true"></span>
-            <span><strong class="text-[var(--text)]">Multi-volume &amp; disconnect aware:</strong> Enumerates internal storage and SD cards (when exposed by the phone) using canonical <code class="font-mono">&lt;storage_key&gt;/&lt;path&gt;</code> identifiers rather than session handles.</span>
+          <li class="flex items-start gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0" aria-hidden="true"></span>
+            <span>Live bytes, speed, ETA, cancellation, and explicit collision prompts (Replace, Keep Both, Skip, Cancel).</span>
           </li>
         </ul>
       </div>
 
-      <div class="card-surface rounded-2xl p-6 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
-        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3 text-[var(--text-muted)]">
-          <span>db.listDevices · Canonical Path Model</span>
-          <span class="text-emerald-400">available</span>
-        </div>
-        <pre class="mt-4 overflow-x-auto text-[12px] text-[var(--text)]"><code>{`{
-  "id": "78bb1215",
-  "name": "OnePlus 13R",
-  "usb_speed": "High",
-  "state": "available",
-  "storages": [
-    {
-      "storage_key": "00010001",
-      "description": "Internal shared storage"
-    }
-  ],
-  "virtual_path": "00010001/DCIM/Camera"
-}`}</code></pre>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4, 5, 6. Native File Management, Fast Transfers, Transfer Monitoring -->
-  <section aria-labelledby="section-capabilities" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 border-t border-[var(--border)]">
-    <div class="max-w-2xl">
-      <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">Workflow</p>
-      <h2 id="section-capabilities" class="mt-2 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
-        Finder-natural browsing, streaming I/O, and monitored queues
-      </h2>
-    </div>
-
-    <div class="mt-10 grid gap-6 md:grid-cols-3">
-      <!-- 4. Native file management -->
-      <div class="card-surface rounded-2xl p-6">
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">04 · Native File Management</p>
-        <h3 class="mt-2 text-lg font-semibold text-[var(--text)]">Copy, Cut, Paste &amp; CRUD</h3>
-        <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-          Right-click context menus, keyboard shortcuts (<code class="font-mono">⌘C</code>, <code class="font-mono">⌘X</code>, <code class="font-mono">⌘V</code>, <code class="font-mono">⌘A</code>, <code class="font-mono">⌫</code>, <code class="font-mono">↩</code>), and drag-and-drop across Mac folders and Android MTP storage—including folder creation, rename, delete, and Get Info.
-        </p>
-      </div>
-
-      <!-- 5. Fast file transfers -->
-      <div class="card-surface rounded-2xl p-6">
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">05 · Fast File Transfers</p>
-        <h3 class="mt-2 text-lg font-semibold text-[var(--text)]">256 KiB Streaming Transfers</h3>
-        <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-          Files stream between local disk and USB MTP in <code class="font-mono">256 KiB</code> chunks using <code class="font-mono">.dbpart</code> staging files rather than loading large videos or archives into RAM. Supports recursive directory trees and empty folders cleanly.
-        </p>
-      </div>
-
-      <!-- 6. Transfer monitoring -->
-      <div class="card-surface rounded-2xl p-6">
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">06 · Transfer Monitoring</p>
-        <h3 class="mt-2 text-lg font-semibold text-[var(--text)]">Queue, Conflicts &amp; Safe Cancel</h3>
-        <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-          Follow live bytes transferred, throughput, ETA, retry controls, and explicit conflict resolution (<strong class="text-[var(--text)]">Replace</strong>, <strong class="text-[var(--text)]">Keep Both</strong>, <strong class="text-[var(--text)]">Skip</strong>, <strong class="text-[var(--text)]">Cancel</strong>). Cut operations only delete sources after destination verification passes.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- 7. RustyFiles Integration -->
-  <section aria-labelledby="section-rustyfiles" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 border-t border-[var(--border)]">
-    <div class="card-surface rounded-2xl p-8 sm:p-10">
-      <div class="grid gap-8 lg:grid-cols-[1.3fr_1fr] lg:items-center">
-        <div>
-          <div class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
-            Experimental Community Add-on · Two Upstream PRs Open
-          </div>
-          <h2 id="section-rustyfiles" class="mt-4 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
-            Designed alongside RustyFiles
-          </h2>
-          <p class="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">
-            DroidBridge packages cleanly for RustyFiles&apos; add-on store (<code class="font-mono">RF_ADDONS_MANIFEST</code> supported today) and shares a single <code class="font-mono">droidbridge serve</code> instance via <code class="font-mono">host.json</code> so standalone and RustyFiles tabs never fight over USB exclusive access.
-          </p>
-          <div class="mt-6 flex flex-wrap gap-3 text-sm">
-            <a href="/docs/rustyfiles-integration/" class="btn-secondary">Read integration guide</a>
-            <a href={SITE.marketplacePrUrl} target="_blank" rel="noopener noreferrer" class="btn-secondary">
-              Marketplace PR #7316
-            </a>
-            <a href={SITE.hostPrUrl} target="_blank" rel="noopener noreferrer" class="btn-secondary">
-              Host Integration PR #7290
-            </a>
-          </div>
+      <!-- Authentic Engine Transfer Telemetry Card (matches db.getTransfer schema) -->
+      <div class="glass-card rounded-[20px] p-6">
+        <div class="flex items-center justify-between border-b border-[var(--divider)] pb-3.5 text-xs">
+          <span class="font-medium text-[var(--text)]">db.getTransfer · Streaming Queue State</span>
+          <span class="rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--accent-text)]">
+            256 KiB chunks
+          </span>
         </div>
 
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--code-bg)] p-5 font-mono text-xs text-slate-200">
-          <p class="text-[11px] uppercase tracking-wider text-purple-300">Test Community Feed Today</p>
-          <pre class="mt-2 overflow-x-auto leading-relaxed"><code>RF_ADDONS_MANIFEST=\
-"{SITE.customFeedUrl}" \
+        <div class="mt-5 space-y-4">
+          <div class="rounded-xl border border-[var(--border)] bg-black/25 p-4">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-[var(--text)]">camera-roll-backup.mov</span>
+              <span class="font-mono text-[var(--accent-text)]">64.0 MiB / 64.0 MiB</span>
+            </div>
+            <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div class="h-full w-full rounded-full bg-gradient-to-r from-[#A75D36] via-[#D68B60] to-[#F2B8A9]"></div>
+            </div>
+            <div class="mt-2 flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
+              <span>00010001/DCIM/Camera → ~/Downloads</span>
+              <span class="text-emerald-400">completed · SHA-256 verified</span>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--border)] bg-black/25 p-4">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-[var(--text)]">project-assets/</span>
+              <span class="font-mono text-[var(--text-secondary)]">Recursive paste</span>
+            </div>
+            <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div class="h-full w-2/3 rounded-full bg-gradient-to-r from-[#A75D36] to-[#F2B8A9]"></div>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">
+              <span>db.probeConflicts · Replace / Keep Both / Skip</span>
+              <span>db.cancelTransfer safe</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section B: Your phone. Your files. One workspace. -->
+    <div class="relative z-10 grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+      <div class="order-2 lg:order-1 glass-card rounded-[20px] p-3">
+        <div class="overflow-hidden rounded-2xl border border-white/10">
+          <img
+            src="/images/preview-rustyfiles.png"
+            alt="OnePlus 13R internal shared storage folders listed inside the Mac file browser"
+            class="block w-full h-auto"
+            loading="lazy"
+          />
+        </div>
+      </div>
+
+      <div class="order-1 lg:order-2">
+        <p class="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Storage &amp; Folders</p>
+        <h2 class="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+          Your phone. Your files. <span class="editorial-italic text-[#F2B8A9] font-normal">One workspace.</span>
+        </h2>
+        <p class="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
+          Browse Android internal storage, manage folders and access available storage directly from your Mac.
+        </p>
+        <ul class="mt-6 space-y-2.5 text-sm text-[var(--text-secondary)]">
+          <li class="flex items-start gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0" aria-hidden="true"></span>
+            <span>Enumerates Internal shared storage and removable SD volumes when exposed by the Android device.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0" aria-hidden="true"></span>
+            <span>Finder-style Copy, Cut, Paste, Rename, New Folder, Delete, and Get Info backed by canonical <code class="font-mono">&lt;storage_key&gt;/&lt;path&gt;</code> IDs.</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Section C: Built for the Mac experience. -->
+    <div class="relative z-10 grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
+      <div>
+        <p class="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Native &amp; Integrated</p>
+        <h2 class="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+          Built for the <span class="editorial-italic text-[#F2B8A9] font-normal">Mac experience.</span>
+        </h2>
+        <p class="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
+          Native desktop integration, a Rust-powered transfer engine and an open-source foundation.
+        </p>
+        <p class="mt-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+          Run DroidBridge standalone as <code class="font-mono">DroidBridge.app</code> or install it as an experimental community add-on for{' '}
+          <a href="/docs/rustyfiles-integration/" class="text-[var(--accent-text)] underline">RustyFiles</a>. Both share one daemon cleanly via <code class="font-mono">host.json</code> without USB exclusive-access conflicts.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3 text-xs">
+          <a href={SITE.marketplacePrUrl} target="_blank" rel="noopener noreferrer" class="btn-secondary">
+            Marketplace PR #7316
+          </a>
+          <a href={SITE.hostPrUrl} target="_blank" rel="noopener noreferrer" class="btn-secondary">
+            Host Integration PR #7290
+          </a>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-[20px] p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-[var(--divider)] pb-3 text-xs">
+          <span class="font-medium text-[var(--text)]">Standalone App + RustyFiles Host Sync</span>
+          <span class="text-[var(--accent-text)] font-mono">host.json · look.json</span>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2 text-xs">
+          <div class="rounded-xl border border-[var(--border)] bg-black/25 p-4">
+            <p class="font-semibold text-[var(--text)]">droidbridge-window</p>
+            <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+              Standalone GPUI + CoreText macOS browser with blurred dark/light glass, Mac Places, and transfer drawer.
+            </p>
+          </div>
+          <div class="rounded-xl border border-[var(--border)] bg-black/25 p-4">
+            <p class="font-semibold text-[var(--text)]">RustyFiles Add-on Feed</p>
+            <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+              SHA-256 verified install via <code class="font-mono">RF_ADDONS_MANIFEST</code>; upstream PRs open for review.
+            </p>
+          </div>
+        </div>
+        <pre class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[#0c0b0a] p-3.5 font-mono text-[11px] text-[var(--text-secondary)]"><code>RF_ADDONS_MANIFEST="{SITE.customFeedUrl}" \
   open -n /Applications/rustyfiles.app</code></pre>
-          <p class="mt-3 text-[11px] leading-relaxed text-slate-400">
-            Unpatched RustyFiles installs &amp; launches standalone <code class="text-slate-200">DroidBridge.app</code>. Native in-tab sidebar browsing inside RustyFiles builds on PR #7290.
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Glassmorphism Feature Cards -->
+  <section aria-labelledby="section-glass-cards" class="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 border-t border-[var(--divider)]">
+    <div class="mx-auto max-w-2xl text-center">
+      <p class="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Capabilities</p>
+      <h2 id="section-glass-cards" class="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+        Everything essential. <span class="editorial-italic text-[#F2B8A9] font-normal">Nothing extraneous.</span>
+      </h2>
+    </div>
+
+    <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {glassFeatures.map((card, i) => (
+        <div class="glass-card rounded-[20px] p-6">
+          <div class="flex items-center justify-between text-xs font-mono text-[var(--text-muted)]">
+            <span>0{i + 1}</span>
+            <span class="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true"></span>
+          </div>
+          <h3 class="mt-4 text-base font-semibold text-[var(--text)]">{card.title}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{card.body}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- 6. Architecture Section -->
+  <section aria-labelledby="section-architecture" class="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 border-t border-[var(--divider)]">
+    <div class="mx-auto max-w-2xl text-center">
+      <p class="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">System Design</p>
+      <h2 id="section-architecture" class="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">
+        Engineered <span class="editorial-italic text-[#F2B8A9] font-normal">beneath</span> the surface.
+      </h2>
+      <p class="mt-4 text-base text-[var(--text-secondary)]">
+        A clean separation between hardware USB MTP sessions, local authenticated daemon control, and native macOS UI rendering.
+      </p>
+    </div>
+
+    <!-- Fine-line Technical Illustration -->
+    <div class="glass-card relative mt-12 overflow-hidden rounded-[22px] p-6 sm:p-10">
+      <div class="pointer-events-none absolute inset-x-1/4 top-0 h-32 bg-[radial-gradient(ellipse_at_top,rgba(214,139,96,0.18),transparent_70%)]" aria-hidden="true"></div>
+
+      <div class="relative grid gap-6 lg:grid-cols-4 lg:items-center">
+        <div class="rounded-2xl border border-[var(--border)] bg-black/30 p-5">
+          <div class="flex items-center gap-2 text-xs font-mono text-[var(--accent-text)]">
+            <span class="h-2 w-2 rounded-full bg-[#F2B8A9]" aria-hidden="true"></span>
+            USB HARDWARE
+          </div>
+          <h3 class="mt-2 text-sm font-semibold text-[var(--text)]">Android Phone</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            User-space USB bulk/control transport in File Transfer (MTP) mode. No ADB required.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-bg)] p-5">
+          <div class="flex items-center gap-2 text-xs font-mono text-[var(--accent-text)]">
+            <span class="h-2 w-2 rounded-full bg-[#D68B60]" aria-hidden="true"></span>
+            CRATE 01 · ENGINE
+          </div>
+          <h3 class="mt-2 text-sm font-semibold text-[var(--text)] font-mono">db-mtp-engine</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <code class="font-mono">nusb</code> + <code class="font-mono">mtp-rs</code> device discovery, canonical virtual paths, and 256 KiB streaming transfers.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-[var(--border)] bg-black/30 p-5">
+          <div class="flex items-center gap-2 text-xs font-mono text-[var(--accent-text)]">
+            <span class="h-2 w-2 rounded-full bg-[#A75D36]" aria-hidden="true"></span>
+            CRATE 02 · DAEMON
+          </div>
+          <h3 class="mt-2 text-sm font-semibold text-[var(--text)] font-mono">droidbridge serve</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Loopback <code class="font-mono">127.0.0.1:0</code> Axum JSON-RPC server with atomic <code class="font-mono">0600</code> <code class="font-mono">rpc.json</code> lifecycle.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-[var(--border)] bg-black/30 p-5">
+          <div class="flex items-center gap-2 text-xs font-mono text-[var(--accent-text)]">
+            <span class="h-2 w-2 rounded-full bg-[#F2B8A9]" aria-hidden="true"></span>
+            CRATE 03 &amp; HOST
+          </div>
+          <h3 class="mt-2 text-sm font-semibold text-[var(--text)] font-mono">droidbridge-window</h3>
+          <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Native GPUI macOS browser and RustyFiles Swift/AppKit host adapter sharing one session.
           </p>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- 8. Architecture & Technology + 9. Privacy & Security -->
-  <section aria-labelledby="section-arch" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 border-t border-[var(--border)]">
-    <div class="grid gap-8 lg:grid-cols-2">
-      <!-- 8. Architecture -->
-      <div class="card-surface rounded-2xl p-7">
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">08 · Architecture &amp; Technology</p>
-        <h2 id="section-arch" class="mt-2 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text)]">
-          Three cleanly separated Rust crates
-        </h2>
-        <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-          Protocol state, background daemon lifecycle, and desktop rendering stay isolated across separate workspace crates:
-        </p>
-        <dl class="mt-6 space-y-4 text-sm">
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
-            <dt class="font-mono font-semibold text-[var(--text)]">db-mtp-engine</dt>
-            <dd class="mt-1 text-[var(--text-secondary)]">
-              USB hotplug watcher, <code class="font-mono">mtp-rs</code> sessions, canonical virtual paths, recursive Copy/Cut/Paste, conflict probing, and cancellation.
-            </dd>
-          </div>
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
-            <dt class="font-mono font-semibold text-[var(--text)]">droidbridge (serve)</dt>
-            <dd class="mt-1 text-[var(--text-secondary)]">
-              Axum JSON-RPC 2.0 daemon on <code class="font-mono">127.0.0.1:0</code> with <code class="font-mono">rpc.json</code> lifecycle, <code class="font-mono">options.json</code>, and CLI <code class="font-mono">--uninstall</code>.
-            </dd>
-          </div>
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
-            <dt class="font-mono font-semibold text-[var(--text)]">droidbridge-window</dt>
-            <dd class="mt-1 text-[var(--text-secondary)]">
-              GPUI + <code class="font-mono">rf-ui</code> desktop file browser with light/dark glass themes, <code class="font-mono">look.json</code> sync, and Mac Places pane.
-            </dd>
-          </div>
-        </dl>
-        <a href="/docs/architecture/" class="mt-5 inline-block text-sm font-medium text-[var(--accent-text)] hover:underline">
-          Explore architecture internals →
-        </a>
-      </div>
-
-      <!-- 9. Privacy & Security -->
-      <div class="card-surface rounded-2xl p-7">
-        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text)]">09 · Privacy &amp; Security</p>
-        <h2 class="mt-2 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[var(--text)]">
-          100% local by architecture
-        </h2>
-        <p class="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-          DroidBridge has zero analytics, zero accounts, and zero outbound network connections. Every JSON-RPC boundary is hardened against local multi-user and browser-based attacks:
-        </p>
-        <ul class="mt-6 space-y-3 text-sm text-[var(--text-secondary)]">
-          <li class="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
-            <strong class="text-[var(--text)]">Loopback-only binding:</strong> Binds strictly to <code class="font-mono">127.0.0.1:0</code> (never <code class="font-mono">0.0.0.0</code>).
-          </li>
-          <li class="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
-            <strong class="text-[var(--text)]">CSPRNG bearer auth:</strong> Writes 256-bit random tokens atomically to <code class="font-mono">0600</code> <code class="font-mono">rpc.json</code> and verifies in constant time.
-          </li>
-          <li class="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
-            <strong class="text-[var(--text)]">Host &amp; Origin guard:</strong> Middleware rejects non-loopback <code class="font-mono">Host</code> headers and foreign/duplicate <code class="font-mono">Origin</code> headers with <code class="font-mono">403 Forbidden</code>.
-          </li>
-        </ul>
-        <a href="/docs/security/" class="mt-5 inline-block text-sm font-medium text-[var(--accent-text)] hover:underline">
-          Read the security model →
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] pt-5 text-xs text-[var(--text-secondary)]">
+        <span>Data moves strictly: USB ↔ local RAM stream buffer (256 KiB) ↔ local disk.</span>
+        <a href="/docs/architecture/" class="font-medium text-[var(--accent-text)] hover:underline">
+          Read full architecture &amp; JSON-RPC reference →
         </a>
       </div>
     </div>
   </section>
 
-  <!-- 10. Download CTA -->
-  <section aria-labelledby="section-download-cta" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-    <div class="relative overflow-hidden rounded-3xl border border-[var(--accent-border)] bg-gradient-to-br from-[#19122b] via-[#10111a] to-[#0b0c10] p-8 sm:p-12 text-center">
-      <h2 id="section-download-cta" class="font-[var(--font-display)] text-3xl font-bold tracking-tight text-white sm:text-4xl">
-        Ready to connect your Android phone?
+  <!-- 7. Privacy Section -->
+  <section aria-labelledby="section-privacy" class="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+    <div class="glass-card rounded-[24px] p-8 sm:p-10 text-center">
+      <p class="text-xs font-medium uppercase tracking-[0.16em] text-[var(--accent)]">Privacy &amp; Security</p>
+      <h2 id="section-privacy" class="mt-3 font-[var(--font-display)] text-3xl font-semibold tracking-tight text-[var(--text)]">
+        Your files stay <span class="editorial-italic text-[#F2B8A9] font-normal">yours.</span>
       </h2>
-      <p class="mx-auto mt-4 max-w-xl text-base text-slate-300">
-        Download DroidBridge {LATEST_RELEASE.tag} for macOS 13.0+ (<code class="font-mono text-purple-300">arm64</code> or cross-compiled <code class="font-mono text-purple-300">x86_64</code>), verify with <code class="font-mono text-purple-300">SHA256SUMS</code>, and start browsing over USB MTP in seconds.
+      <p class="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
+        DroidBridge runs entirely on your Mac and direct USB connection—no cloud accounts, no analytics SDKs, and no outbound network traffic.
       </p>
-      <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
+
+      <div class="mt-8 grid gap-4 text-left sm:grid-cols-3 text-xs">
+        <div class="rounded-2xl border border-[var(--border)] bg-black/25 p-4">
+          <p class="font-semibold text-[var(--text)]">Loopback-Only Bind</p>
+          <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+            <code class="font-mono">droidbridge serve</code> listens solely on <code class="font-mono">127.0.0.1:0</code>, never on LAN or public interfaces.
+          </p>
+        </div>
+        <div class="rounded-2xl border border-[var(--border)] bg-black/25 p-4">
+          <p class="font-semibold text-[var(--text)]">Constant-Time Token</p>
+          <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+            256-bit OS CSPRNG bearer secrets written atomically to <code class="font-mono">0600</code> <code class="font-mono">rpc.json</code> and validated with <code class="font-mono">Host</code>/<code class="font-mono">Origin</code> CSRF checks.
+          </p>
+        </div>
+        <div class="rounded-2xl border border-[var(--border)] bg-black/25 p-4">
+          <p class="font-semibold text-[var(--text)]">Ad-Hoc Signed Builds</p>
+          <p class="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+            Verify every DMG/ZIP against <code class="font-mono">SHA256SUMS</code>; community releases are ad-hoc signed without Apple notarization yet.
+          </p>
+        </div>
+      </div>
+
+      <a href="/docs/security/" class="mt-7 inline-block text-xs font-medium text-[var(--accent-text)] hover:underline">
+        Inspect full threat model →
+      </a>
+    </div>
+  </section>
+
+  <!-- 8. Final Centered Ambient CTA -->
+  <section aria-labelledby="section-final-cta" class="relative overflow-hidden py-24 sm:py-32 text-center">
+    <div
+      class="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_55%_at_50%_50%,rgba(167,93,54,0.22),transparent_72%)]"
+      aria-hidden="true"
+    ></div>
+    <div class="relative mx-auto max-w-2xl px-4 sm:px-6 lg:px-8">
+      <h2 id="section-final-cta" class="font-[var(--font-display)] text-4xl font-semibold tracking-tight text-[var(--text)] sm:text-5xl">
+        Bring your Android <span class="editorial-italic text-[#F2B8A9] font-normal">into</span> your Mac.
+      </h2>
+      <p class="mx-auto mt-5 max-w-lg text-base text-[var(--text-secondary)]">
+        An open-source file management experience built for macOS.
+      </p>
+      <div class="mt-9 flex flex-wrap items-center justify-center gap-4">
         <a href="/download/" class="btn-primary">
-          Download {LATEST_RELEASE.tag} for macOS
+          Download DroidBridge
         </a>
-        <a href="/docs/getting-started/" class="btn-secondary !bg-white/5 !text-white !border-white/20 hover:!bg-white/10">
-          Read Getting Started
+        <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer" class="btn-secondary">
+          Star on GitHub
         </a>
       </div>
     </div>
