@@ -1056,7 +1056,11 @@ impl MtpManager {
                 .unwrap_or("file")
         ));
 
-        tx.machine.lock().await.start(Some(info.size))?;
+        {
+            let mut m = tx.machine.lock().await;
+            m.update_resolved_local(&local_target);
+            m.start(Some(info.size))?;
+        }
 
         let mut download = storage
             .download(info.handle, ByteRange::Full)
@@ -1205,7 +1209,12 @@ impl MtpManager {
             new_info = new_info.with_modified(dt);
         }
 
-        tx.machine.lock().await.start(Some(total_size))?;
+        {
+            let resolved_remote = parent_vpath.join(&final_name)?.canonical();
+            let mut m = tx.machine.lock().await;
+            m.update_resolved_remote(resolved_remote, final_name.clone());
+            m.start(Some(total_size))?;
+        }
 
         let file = tokio::fs::File::open(&local_path)
             .await

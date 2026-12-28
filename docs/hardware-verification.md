@@ -2,14 +2,20 @@
 
 ## Current Hardware Status
 
-During development on this workstation, no physical Android USB device was attached:
+Real physical Android USB MTP verification was executed on **2026-12-28** using a **OnePlus 13R** (`vid=0x18d1`, `pid=0x4ee8`, serial `78bb1215`) on **macOS arm64** via `scripts/hardware-smoke-test.py`:
 
-- `adb devices -l`: empty device list.
-- `system_profiler SPUSBDataType`: no Android MTP interface present.
+- **Before MTP enabled (USB MIDI mode, `class=0x01`)**: `db.refreshDevices` returned `[]` cleanly without crashing or exposing non-MTP MIDI endpoints as storage.
+- **In File Transfer (MTP) mode**:
+  - `db.refreshDevices` discovered `OnePlus 13R` (`78bb1215`, `state=available`).
+  - `db.connect` exposed `Internal shared storage` (`00010001`, total `235423690752` B, free `16622522368` B).
+  - `db.list` enumerated `88` root entries in `00010001`.
+  - `db.createDirectory`, small (`128 KiB`) upload/download with SHA-256 verification, `conflict_policy: "rename"` creating `small (1).bin`, `64 MiB` streaming upload (`31.2 MiB/s`, peak reported `37881077 B/s`) and download (`25.7 MiB/s`, peak reported `38497406 B/s`) with exact SHA-256 match, mid-transfer `db.cancelTransfer` with partial file cleanup, `db.rename`, `db.stat`, and `db.delete` cleanup all **passed**.
 
-**Honest scope statement:** Real physical Android USB MTP hardware has **not** yet been tested in this environment. All automated engine and service tests to date exercised real `mtp-rs` protocol/session/streaming code paths against `mtp-rs`'s built-in `virtual-device` backend (`db-mtp-engine/tests/virtual_mtp.rs` and `droidbridge/tests/rpc_service.rs`), plus pure unit tests (`db-mtp-engine/tests/unit_core.rs`) and host/packaging smoke checks.
+### Remaining Hardware Items Not Tested
 
-Do **not** claim physical Android compatibility on a specific phone OEM or Android OS build until the checklist below has been executed and recorded against real hardware.
+- **Physical cable pull mid-transfer**: not triggered during automated script run (disconnect recovery is covered in `db-mtp-engine/tests/virtual_mtp.rs`, not yet by a live physical unplug).
+- **Removable microSD secondary storage**: OnePlus 13R only exposes Internal shared storage (`00010001`), so dual-volume hardware enumeration remains untested on an SD-equipped device.
+- **Locked screen / Charge-only state transitions & ExclusiveAccess contention**: tested for non-MTP MIDI mode, while locked-device/another-MTP-app contention behavior relies on unit + error-classification tests unless triggered interactively.
 
 ## Automated Pre-Hardware Verification (Executed)
 
@@ -52,8 +58,8 @@ Run with a real Android device connected via USB cable (`File Transfer / Android
    - Install `droidbridge-<version>-macos-arm64.zip` inside RustyFiles (**Settings → Add-ons**).
    - Connect Android phone; verify it appears in the RustyFiles sidebar, opens inside a RustyFiles tab with breadcrumbs, and reports uploads/downloads in RustyFiles' **Status Center**.
 
-## Test Log Template (Fill Upon Hardware Run)
+## Test Log
 
 | Date | Mac Arch / macOS | Android Device / OS | Test Items Passed | Notes / Anomalies |
 | :--- | :--- | :--- | :--- | :--- |
-| _TBD_ | _arm64 / macOS 26_ | _e.g. Pixel 8 / Android 15_ | _1–6 pending hardware_ | _Awaiting physical USB phone_ |
+| 2026-12-28 | arm64 / Darwin 27.3 | OnePlus 13R (`78bb1215`) | Discovery, connect, storage `00010001`, 88-entry list, mkdir, rename/stat, delete, small & 64 MiB SHA-256 transfers, rename conflict policy, cancel cleanup | Found & fixed stale `TransferRecord.remote_path`/`local_path` under `ConflictPolicy::Rename` during hardware run. Physical mid-transfer cable unplug & removable microSD not tested. |

@@ -3,3 +3,6 @@
 *.tmp
 dist/
 build/
+
+__pycache__/
+*.pyc

@@ -92,6 +92,18 @@ impl TransferMachine {
         &self.record
     }
 
+    pub fn update_resolved_local(&mut self, local_path: &std::path::Path) {
+        self.record.local_path = local_path.to_string_lossy().into_owned();
+        if let Some(name) = local_path.file_name().and_then(|s| s.to_str()) {
+            self.record.filename = name.to_string();
+        }
+    }
+
+    pub fn update_resolved_remote(&mut self, remote_path: String, filename: String) {
+        self.record.remote_path = remote_path;
+        self.record.filename = filename;
+    }
+
     pub fn start(&mut self, total_bytes: Option<u64>) -> Result<(), EngineError> {
         if self.record.state != TransferState::Queued {
             return Err(EngineError::new(
