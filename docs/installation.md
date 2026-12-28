@@ -1,33 +1,46 @@
 # Installation Guide
 
-## Option 1: Install as a RustyFiles Add-on
+## Option 1: macOS DMG Installer (Recommended for Standalone Use)
 
-Once a release tag is published on `altafpasha/droidbridge` and `addons.json` is merged in `gelenmedya/rustyfiles` (alongside the macOS host adapter):
+1. Download the installer matching your Mac from [GitHub Releases](https://github.com/altafpasha/droidbridge/releases):
+   - **Apple Silicon (`M1`/`M2`/`M3`/`M4`+)**: `DroidBridge-arm64.dmg` (macOS 13.0+)
+   - **Intel Mac (`x86_64`)**: `DroidBridge-x86_64.dmg` (macOS 13.0+)
+   - Optional checksum verification:
+     ```sh
+     shasum -a 256 -c SHA256SUMS --ignore-missing
+     ```
+2. Open the downloaded `.dmg` and drag **DroidBridge.app** onto **Applications**.
+3. Eject the **DroidBridge** disk image.
+
+### First-Launch Security Warning (Unsigned / Ad-Hoc Signed Builds)
+
+Community builds packaged without Apple Developer ID credentials are **ad-hoc signed** (`codesign --force --sign -`) and are **not** Apple-notarized. When launching a downloaded build for the first time, macOS Gatekeeper may block it as coming from an unidentified developer:
+
+1. Verify the downloaded DMG checksum against `SHA256SUMS`.
+2. Open **Applications**, **Control-click (or Right-click) `DroidBridge.app` → Open**, then confirm **Open**.
+3. On newer macOS versions where Right-click → Open is deferred to Settings, click **Done** on the dialog, open **System Settings → Privacy & Security**, scroll to **DroidBridge**, and click **Open Anyway**.
+
+Do **not** disable Gatekeeper (`spctl --master-disable`) system-wide; per-app authorization preserves macOS security protections.
+
+## Option 2: Install as a RustyFiles Add-on
+
+Once the release is merged into `gelenmedya/rustyfiles` `addons.json` (alongside the macOS host adapter):
 
 1. Open **RustyFiles → Settings → Add-ons**.
 2. Click **Install** next to **DroidBridge**.
-3. RustyFiles downloads the macOS archive matching your CPU (`macos-arm64` on Apple Silicon or `macos-x64` on Intel), verifies its SHA-256 digest, unpacks `DroidBridge.app`, and starts monitoring USB Android devices.
+3. RustyFiles downloads `droidbridge-<version>-macos-<arch>.zip`, verifies its SHA-256 digest, unpacks `DroidBridge.app`, and starts monitoring USB Android devices.
 
-### Testing Locally Before Upstream Merge
+### Testing RustyFiles Integration Locally
 
-1. Package the bundle locally:
+1. Package local archives and DMGs:
    ```sh
    ./scripts/package-macos.sh aarch64-apple-darwin macos-arm64 dist
    ```
 2. Build RustyFiles with [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch).
 3. Launch RustyFiles pointing `RF_ADDONS_MANIFEST` at a manifest JSON containing `file:///.../dist/droidbridge-0.1.0-macos-arm64.zip` and its SHA-256/size, then install **DroidBridge** from **Settings → Add-ons**.
 
-## Option 2: Standalone `DroidBridge.app`
-
-1. Build or extract `DroidBridge.app` from `droidbridge-<version>-macos-<arch>.zip`.
-2. Drag `DroidBridge.app` into `/Applications`.
-3. Double-click `DroidBridge.app` (or run `/Applications/DroidBridge.app/Contents/MacOS/droidbridge`).
-
-## Gatekeeper & Code Signing Note
-
-Local builds without Apple Developer ID credentials are **ad-hoc signed** (`codesign --force --sign -`). If macOS Gatekeeper blocks opening an unsigned/ad-hoc downloaded zip, review [code-signing-and-notarization.md](code-signing-and-notarization.md) or authorize the local bundle intentionally via System Settings → Privacy & Security after verifying its SHA-256 checksum.
-
 ## Uninstalling
 
-- Inside **RustyFiles → Settings → Add-ons**, click **Uninstall** next to **DroidBridge**, **or** remove `DroidBridge.app` and `~/Library/Application Support/DroidBridge` (or `~/Library/Application Support/rustyfiles/droidbridge`).
+- **Standalone DMG install**: Quit DroidBridge (this automatically stops its standalone background daemon and releases USB MTP), move `/Applications/DroidBridge.app` to Trash, and optionally remove `~/Library/Application Support/DroidBridge`.
+- **RustyFiles add-on**: Inside **RustyFiles → Settings → Add-ons**, click **Uninstall** next to **DroidBridge**, or remove `~/Library/Application Support/rustyfiles/droidbridge`.
 - DroidBridge writes no launch agents, kernel extensions, or system drivers.

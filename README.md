@@ -57,38 +57,57 @@ Detailed design notes, security invariants, and JSON-RPC schemas live in [docs/a
 
 ## System Requirements
 
-- **Operating System**: macOS (tested locally on Apple Silicon / Darwin 27.3; release packaging targets Apple Silicon `aarch64-apple-darwin` and Intel `x86_64-apple-darwin`).
+- **Operating System**: macOS 13.0 or newer (`aarch64-apple-darwin` Apple Silicon tested locally; `x86_64-apple-darwin` Intel cross-compiled).
 - **Android Device**: USB cable capable of data transfer, unlocked phone set to **File Transfer / Android Auto (MTP)** mode.
-- **For RustyFiles Add-on UI**: RustyFiles macOS build including the host adapter ([docs/rustyfiles-integration.md](docs/rustyfiles-integration.md)).
+- **Optional RustyFiles Integration**: RustyFiles macOS build including the host adapter ([docs/rustyfiles-integration.md](docs/rustyfiles-integration.md)).
 
-## Installation
+## Download
 
-### Via RustyFiles (Recommended when host support is present)
+Download the latest release (`v0.1.0`) from [GitHub Releases](https://github.com/altafpasha/droidbridge/releases/tag/v0.1.0):
 
-1. Open **RustyFiles → Settings → Add-ons**.
-2. Install **DroidBridge** (for local pre-release testing before the upstream marketplace entry lands, see [docs/installation.md](docs/installation.md)).
-3. Connect your Android phone over USB and switch it to **File Transfer (MTP)**.
-4. Select your device in the RustyFiles sidebar or click **Open DroidBridge**.
+| Mac Architecture | Standalone Installer (DMG) | RustyFiles Add-on Archive (ZIP) |
+| :--- | :--- | :--- |
+| Apple Silicon (`arm64`) | `DroidBridge-arm64.dmg` | `droidbridge-0.1.0-macos-arm64.zip` |
+| Intel (`x86_64`) | `DroidBridge-x86_64.dmg` | `droidbridge-0.1.0-macos-x64.zip` |
+| Checksums | `SHA256SUMS` | `.sha256` sidecars |
 
-### Standalone Build & Archives
+## Installation & First Launch
 
-- Prebuilt release archives (`droidbridge-<version>-macos-arm64.zip`, `droidbridge-<version>-macos-x64.zip`) are available on [GitHub Releases](https://github.com/altafpasha/droidbridge/releases) and automated via `.github/workflows/release.yml` when tagged (`v*`).
-- Unpack `DroidBridge.app` to `/Applications` or launch it from your RustyFiles add-on folder. See [docs/installation.md](docs/installation.md) and [docs/code-signing-and-notarization.md](docs/code-signing-and-notarization.md) for current ad-hoc vs Developer ID signing status.
+### Standalone macOS App (`DroidBridge.app`)
 
-## Build from Source & Development Setup
+1. Download `DroidBridge-arm64.dmg` (Apple Silicon) or `DroidBridge-x86_64.dmg` (Intel) and verify `SHA256SUMS`:
+   ```sh
+   shasum -a 256 -c SHA256SUMS --ignore-missing
+   ```
+2. Open the `.dmg` and drag **DroidBridge.app** into **Applications**.
+3. **First-launch security note (unsigned / ad-hoc builds)**:
+   Current releases are ad-hoc signed without an Apple Developer ID notarization ticket ([docs/code-signing-and-notarization.md](docs/code-signing-and-notarization.md)). On first launch, macOS Gatekeeper may warn about an unidentified developer:
+   - Open **Applications**, **Control-click (or Right-click) `DroidBridge.app` → Open**, then confirm **Open**, **or**
+   - Open **System Settings → Privacy & Security → Open Anyway** for **DroidBridge**.
+   - Do **not** disable Gatekeeper system-wide (`spctl --master-disable`).
+
+### Via RustyFiles Add-on Store
+
+1. Open **RustyFiles → Settings → Add-ons** (requires a build with the host adapter; see [docs/installation.md](docs/installation.md)).
+2. Install **DroidBridge** — RustyFiles downloads `droidbridge-<version>-macos-<arch>.zip`, verifies its SHA-256 digest, and launches the background service automatically.
+
+## Build from Source & Package DMG
 
 ```sh
 # Run unit and virtual-MTP/RPC tests
 cargo test --workspace --locked
 
-# Build headless daemon and macOS GPUI UI
+# Build release binaries
 cargo build --release --locked -p droidbridge -p droidbridge-window
 
-# Launch the standalone UI (auto-spawns `droidbridge serve` if not running)
+# Launch standalone UI (auto-spawns `droidbridge serve` and shuts it down on quit)
 cargo run -p droidbridge-window
+
+# Build DroidBridge.app, ZIP archive, DroidBridge-arm64.dmg, and dist/SHA256SUMS
+./scripts/package-macos.sh aarch64-apple-darwin macos-arm64 dist
 ```
 
-Full setup, cross-compilation (`x86_64-apple-darwin`), and RustyFiles local manifest instructions are in [docs/development.md](docs/development.md).
+Cross-compilation (`x86_64-apple-darwin`) and RustyFiles local manifest setup are documented in [docs/development.md](docs/development.md).
 
 ## Usage
 
@@ -97,11 +116,14 @@ Full setup, cross-compilation (`x86_64-apple-darwin`), and RustyFiles local mani
 3. Click your device in **DroidBridge** (or in the **RustyFiles** sidebar) to select **Internal shared storage** (or SD storage if exposed).
 4. Double-click folders to navigate, drag files onto the window (or click **Upload**) to copy to the phone, and double-click or right-click files to download to `~/Downloads`, rename, or delete.
 
-If `droidbridge` is already running inside RustyFiles, launching `DroidBridge.app` automatically discovers the shared `rpc.json` via `host.json` so both UIs share one USB MTP session cleanly.
+When launched standalone from `/Applications/DroidBridge.app`, quitting DroidBridge automatically shuts down its spawned `droidbridge serve` daemon and releases USB MTP. If RustyFiles already owns a running daemon, DroidBridge discovers `rpc.json` via `host.json` and shares one USB session without stopping RustyFiles' daemon on window close.
 
 ## Troubleshooting
 
-Quick fixes for common issues (phone stuck in MIDI/Charge-only mode, `ExclusiveAccess` USB contention, Gatekeeper on unsigned builds, and leftover CloudStorage entries) are covered in [docs/troubleshooting.md](docs/troubleshooting.md).
+- **Phone stuck locked or in Charging/MIDI mode**: Unlock the screen, tap the USB notification, and switch to **File transfer / Android Auto (MTP)**, then click **Refresh**.
+- **`ExclusiveAccess` / USB busy**: macOS only allows one MTP client at a time (`ptpcamerad`, Image Capture, Photos, Android File Transfer, or MacDroid). Quit conflicting apps and click **Refresh**.
+- **Gatekeeper warning on downloaded `.dmg`**: Verify `SHA256SUMS`, then use **Right-click → Open** or **System Settings → Privacy & Security → Open Anyway** rather than disabling Gatekeeper.
+- **More fixes**: See [docs/troubleshooting.md](docs/troubleshooting.md) for daemon port, orphaned CloudStorage entry cleanup, and detailed USB recovery steps.
 
 ## Security & Privacy
 

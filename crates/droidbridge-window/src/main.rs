@@ -6,6 +6,7 @@ mod model;
 mod view;
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gpui::*;
@@ -126,6 +127,17 @@ fn main() {
                 window_background: look.background(),
                 ..rf_ui::title_bar::window_options()
             };
+            let owned_daemon = Arc::new(Mutex::new(None::<client::Client>));
+            let quit_daemon = Arc::clone(&owned_daemon);
+            cx.on_app_quit(move |_| {
+                let client = quit_daemon.lock().ok().and_then(|mut g| g.take());
+                async move {
+                    if let Some(client) = client {
+                        let _ = client.shutdown();
+                    }
+                }
+            })
+            .detach();
             cx.on_window_closed(|cx, _| cx.quit()).detach();
             let opened = rf_ui::root::open(options, cx, move |window, cx| {
                 window.set_window_title("DroidBridge");
@@ -140,6 +152,7 @@ fn main() {
                             initial_page: launch_args.page,
                             preferred_device: launch_args.device_id,
                             placement,
+                            owned_daemon,
                         },
                         window,
                         cx,

@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.arch }})
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +30,7 @@ jobs:
         with:
           shared-key: release-${{ matrix.arch }}
       - name: Verify formatting, clippy, docs & workspace tests
-        if: matrix.arch == 'macos-arm64'
+        if: matrix.arch == 'macos-x64'
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -62,13 +62,13 @@ jobs:
             --apple-id "$APPLE_ID" \
             --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_PASSWORD"
-      - name: Package macOS bundle
+      - name: Package macOS bundle & DMG
         env:
           APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
           NOTARY_PROFILE: ${{ env.APPLE_ID != '' && 'droidbridge-notary' || '' }}
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
-          chmod +x scripts/package-macos.sh
+          chmod +x scripts/package-macos.sh scripts/create-dmg.sh
           ./scripts/package-macos.sh "${{ matrix.target }}" "${{ matrix.arch }}" dist
           codesign --verify --strict --deep "dist/stage-${{ matrix.arch }}/DroidBridge.app"
       - name: Upload build artifacts
@@ -76,6 +76,7 @@ jobs:
         with:
           name: ${{ matrix.arch }}
           path: |
+            dist/DroidBridge-*.dmg
             dist/droidbridge-*.zip
             dist/droidbridge-*.zip.sha256
           if-no-files-found: error
@@ -87,22 +88,35 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
-      - name: Generate release notes
+      - name: Generate SHA256SUMS and release notes
         run: |
+          sha256sum DroidBridge-*.dmg droidbridge-*.zip > SHA256SUMS
           v="${GITHUB_REF_NAME#v}"
           {
             echo "## DroidBridge $v"
             echo ""
             echo "Native macOS Android USB MTP file manager and [RustyFiles](https://github.com/gelenmedya/rustyfiles) add-on."
             echo ""
-            echo "### Artifacts & SHA-256 Checksums"
+            echo "### Downloads"
+            echo "| Architecture | DMG Installer | RustyFiles Add-on Archive |"
+            echo "| :--- | :--- | :--- |"
+            echo "| Apple Silicon (\`arm64\`, macOS 13+) | \`DroidBridge-arm64.dmg\` | \`droidbridge-$v-macos-arm64.zip\` |"
+            echo "| Intel (\`x86_64\`, macOS 13+) | \`DroidBridge-x86_64.dmg\` | \`droidbridge-$v-macos-x64.zip\` |"
+            echo ""
+            echo "### Installation"
+            echo "1. Verify checksums with \`shasum -a 256 -c SHA256SUMS\`."
+            echo "2. Open the DMG for your Mac architecture and drag **DroidBridge.app** into **Applications**."
+            echo "3. **First launch (unsigned release):** if macOS Gatekeeper warns about an unidentified developer, **Right-click DroidBridge in Applications → Open**, or allow it under **System Settings → Privacy & Security → Open Anyway**."
+            echo ""
+            echo "### SHA256SUMS"
             echo '```text'
-            cat droidbridge-*.zip.sha256
+            cat SHA256SUMS
             echo '```'
             echo ""
-            echo "### Notes"
-            echo "- \`macos-arm64\` built and tested on \`macos-latest\`; \`macos-x64\` cross-compiled for Intel Macs."
-            echo "- Hardware USB MTP tested locally on OnePlus 13R (macOS arm64)."
+            echo "### Known Limitations"
+            echo "- Unsigned / ad-hoc signed builds without Apple Developer ID notarization trigger macOS Gatekeeper on downloaded DMGs."
+            echo "- \`x86_64\` Intel artifacts are cross-compiled unless verified directly on Intel Mac hardware."
+            echo "- Hardware USB MTP verified on Apple Silicon macOS with a physical OnePlus 13R."
           } > release-notes.md
       - name: Publish GitHub Release
         env:
@@ -113,4 +127,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "DroidBridge $v" \
             --notes-file release-notes.md \
-            droidbridge-*.zip droidbridge-*.zip.sha256
+            --clobber \
+            DroidBridge-*.dmg droidbridge-*.zip droidbridge-*.zip.sha256 SHA256SUMS

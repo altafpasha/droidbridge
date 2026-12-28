@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gpui::*;
@@ -36,6 +36,7 @@ pub struct DroidBridgeApp {
     pub page: Page,
     pub places: Places,
     pub client: Option<Client>,
+    pub owned_daemon: Arc<Mutex<Option<Client>>>,
     pub look: Look,
     pub logo: Arc<Image>,
     pub placement: std::sync::mpsc::Sender<crate::Placement>,
@@ -84,6 +85,7 @@ pub struct AppLaunchConfig {
     pub initial_page: Page,
     pub preferred_device: Option<String>,
     pub placement: std::sync::mpsc::Sender<crate::Placement>,
+    pub owned_daemon: Arc<Mutex<Option<Client>>>,
 }
 
 impl DroidBridgeApp {
@@ -96,6 +98,7 @@ impl DroidBridgeApp {
             initial_page,
             preferred_device,
             placement,
+            owned_daemon,
         } = config;
         let focus = cx.focus_handle().tab_stop(true);
         focus.focus(window, cx);
@@ -155,6 +158,7 @@ impl DroidBridgeApp {
             page: initial_page,
             places,
             client: None,
+            owned_daemon,
             look,
             logo: Arc::new(Image::from_bytes(
                 ImageFormat::PNG,
@@ -241,7 +245,10 @@ impl DroidBridgeApp {
             let _ = this.update(cx, |v, cx| {
                 v.loading = false;
                 match res {
-                    Ok((client, snap)) => {
+                    Ok((client, snap, spawned)) => {
+                        if spawned && let Ok(mut guard) = v.owned_daemon.lock() {
+                            *guard = Some(client.clone());
+                        }
                         v.client = Some(client);
                         v.apply_snapshot(snap, cx);
                         v.refresh_devices(cx);

@@ -166,14 +166,15 @@ func appendUInt32BE(_ v: UInt32, to data: inout Data) {
 }
 
 let chunks: [(String, Int)] = [
+    ("icp4", 16),
+    ("ic11", 32),
+    ("ic12", 64),
     ("ic07", 128),
     ("ic13", 256),
     ("ic08", 256),
     ("ic14", 512),
     ("ic09", 512),
     ("ic10", 1024),
-    ("ic11", 32),
-    ("ic12", 64),
 ]
 
 var body = Data()

@@ -69,13 +69,13 @@ impl Places {
             .map_err(|e| format!("Could not start droidbridge service: {e}"))
     }
 
-    pub fn connect(&self) -> Result<(Client, ServiceSnapshot), String> {
-        let client = self.endpoint()?;
+    pub fn connect(&self) -> Result<(Client, ServiceSnapshot, bool), String> {
+        let (client, spawned) = self.endpoint()?;
         let snapshot = client.snapshot()?;
-        Ok((client, snapshot))
+        Ok((client, snapshot, spawned))
     }
 
-    pub fn endpoint(&self) -> Result<Client, String> {
+    pub fn endpoint(&self) -> Result<(Client, bool), String> {
         let path = self.data.join("rpc.json");
         let until = Instant::now() + Duration::from_secs(15);
         let mut started = false;
@@ -87,7 +87,7 @@ impl Places {
             {
                 let client = Client::new(endpoint);
                 if client.rpc("db.getVersion", json!({})).is_ok() {
-                    return Ok(client);
+                    return Ok((client, started));
                 }
             }
             if !started {
@@ -162,6 +162,10 @@ impl Client {
 
     pub fn snapshot(&self) -> Result<ServiceSnapshot, String> {
         ServiceSnapshot::parse(self.rpc("db.getState", json!({}))?)
+    }
+
+    pub fn shutdown(&self) -> Result<(), String> {
+        self.rpc("db.shutdown", json!({})).map(|_| ())
     }
 
     pub fn refresh_devices(&self) -> Result<Vec<DeviceSummary>, String> {

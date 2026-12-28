@@ -1,5 +1,7 @@
 #!/bin/bash
-# Packages DroidBridge.app and droidbridge-<version>-macos-<arch>.zip (+ .sha256).
+# Packages DroidBridge.app, droidbridge-<version>-macos-<arch>.zip (+ .sha256),
+# DroidBridge-<arch>.dmg, and SHA256SUMS.
+#
 # Usage: scripts/package-macos.sh <target-triple> <arch-label> [out-dir]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,6 +9,12 @@ cd "$(dirname "$0")/.."
 TARGET="${1:-aarch64-apple-darwin}"
 ARCH="${2:-macos-arm64}"
 OUT_DIR="${3:-dist}"
+
+case "$ARCH" in
+    macos-arm64|arm64) DMG_ARCH="arm64" ;;
+    macos-x64|x86_64)  DMG_ARCH="x86_64" ;;
+    *)                 DMG_ARCH="$ARCH" ;;
+esac
 
 VERSION="$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
 if [ -z "$VERSION" ]; then
@@ -66,6 +74,19 @@ SHA256="$(shasum -a 256 "$ZIP_PATH" | awk '{print $1}')"
 SIZE="$(stat -f%z "$ZIP_PATH")"
 printf "%s  %s\n" "$SHA256" "$ZIP_NAME" > "$ZIP_PATH.sha256"
 
-echo "Packaged: $ZIP_PATH"
-echo "Size:     $SIZE bytes"
-echo "SHA-256:  $SHA256"
+DMG_NAME="DroidBridge-${DMG_ARCH}.dmg"
+DMG_PATH="$OUT_DIR/$DMG_NAME"
+chmod +x scripts/create-dmg.sh
+./scripts/create-dmg.sh "$APP" "$DMG_ARCH" "$DMG_PATH"
+
+(
+    cd "$OUT_DIR"
+    shopt -s nullglob
+    FILES=(DroidBridge-*.dmg droidbridge-*.zip)
+    if [ "${#FILES[@]}" -gt 0 ]; then
+        shasum -a 256 "${FILES[@]}" > SHA256SUMS
+    fi
+)
+
+echo "Packaged ZIP: $ZIP_PATH ($SIZE bytes, sha256: $SHA256)"
+echo "Packaged DMG: $DMG_PATH ($(stat -f%z "$DMG_PATH") bytes, sha256: $(shasum -a 256 "$DMG_PATH" | awk '{print $1}'))"
