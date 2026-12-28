@@ -188,11 +188,23 @@ impl DroidBridgeApp {
                 device_list = device_list.child(
                     btn(("device", dev.location_id as usize), dev.name.clone(), p)
                         .w_full()
+                        .relative()
                         .px(space::SM)
                         .py(space::XS)
+                        .rounded(radius::MEDIUM)
                         .justify_start()
                         .when(selected, |d| {
-                            d.bg(p.selection).border_color(p.accent.opacity(0.4))
+                            d.bg(p.selection)
+                                .border_color(p.border)
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .w(px(2.))
+                                        .h(rems(1.))
+                                        .rounded_full()
+                                        .bg(p.accent),
+                                )
                         })
                         .child(
                             v_flex()
@@ -258,10 +270,22 @@ impl DroidBridgeApp {
             storage_list = storage_list.child(
                 btn(("storage", st.storage_id as usize), st.description.clone(), p)
                     .w_full()
+                    .relative()
                     .px(space::SM)
                     .py(space::XS)
+                    .rounded(radius::MEDIUM)
                     .justify_start()
-                    .when(selected, |d| d.bg(p.selection))
+                    .when(selected, |d| {
+                        d.bg(p.selection).child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .w(px(2.))
+                                .h(rems(1.))
+                                .rounded_full()
+                                .bg(p.accent),
+                        )
+                    })
                     .child(
                         v_flex()
                             .w_full()
@@ -302,12 +326,10 @@ impl DroidBridgeApp {
         }
 
         v_flex()
-            .w(rems(15.5))
+            .w(rems(15.))
             .h_full()
             .flex_shrink_0()
             .bg(p.sidebar)
-            .border_r(BORDER)
-            .border_color(p.divider)
             .p(space::SM)
             .gap(space::MD)
             .child(
@@ -1135,7 +1157,23 @@ impl Render for DroidBridgeApp {
         }
 
         let main_pane = if self.page == Page::Settings {
-            self.settings_page(cx)
+            h_flex()
+                .flex_1()
+                .min_h_0()
+                .px(px(8.))
+                .pb(px(8.))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .rounded(radius::LARGE)
+                        .border(BORDER)
+                        .border_color(p.border)
+                        .bg(p.content)
+                        .overflow_hidden()
+                        .child(self.settings_page(cx)),
+                )
         } else {
             let content_area = if self.visible_entries.is_empty() {
                 self.empty_browser(cx)
@@ -1152,7 +1190,13 @@ impl Render for DroidBridgeApp {
                         .flex_1()
                         .min_w_0()
                         .min_h_0()
+                        .mr(px(8.))
+                        .mb(px(8.))
+                        .rounded(radius::LARGE)
+                        .border(BORDER)
+                        .border_color(p.border)
                         .bg(p.content)
+                        .overflow_hidden()
                         .child(self.status_banners(cx))
                         .child(self.browser_toolbar(cx))
                         .child(content_area)

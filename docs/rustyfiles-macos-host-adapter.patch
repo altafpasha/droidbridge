@@ -45,22 +45,26 @@ index a87530d..3023b30 100644
          // HyperDownload's downloads (the Windows app's Downloads page, in short)
          let history = DownloadsHistory.all
 diff --git a/macos/Sources/RustyFiles/AppDelegate.swift b/macos/Sources/RustyFiles/AppDelegate.swift
-index 9180ae4..7b31091 100644
+index 9180ae4..5b236a2 100644
 --- a/macos/Sources/RustyFiles/AppDelegate.swift
 +++ b/macos/Sources/RustyFiles/AppDelegate.swift
-@@ -17,7 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+@@ -16,8 +16,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         Support.countStart()
          StateAPI.apply()
          AppIcon.apply()
-         // HyperDownload's browser host follows the installed program (and a browser installed since)
+-        // HyperDownload's browser host follows the installed program (and a browser installed since)
 -        if ProcessInfo.processInfo.environment["RF_SELFTEST"] == nil { DispatchQueue.global(qos: .utility).async { HyperDownload.registerBrowserHost() } }
 +        if ProcessInfo.processInfo.environment["RF_SELFTEST"] == nil {
-+            DispatchQueue.global(qos: .utility).async { HyperDownload.registerBrowserHost() }
++            DispatchQueue.global(qos: .utility).async {
++                HyperDownload.registerBrowserHost()
++                DroidBridge.registerHost()
++            }
 +            if DroidBridge.isInstalled { DroidBridge.startMonitor() }
 +        }
          GlobalHotKey.apply()
          Shortcuts.installMouseMonitor()
          MountWatcher.start()
-@@ -208,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+@@ -208,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
      func applicationWillTerminate(_ notification: Notification) {
          saveSession()
          FerryService.shared.stop()
@@ -152,10 +156,10 @@ index b3d2de0..18af826 100644
      @objc func openSelection(_ sender: Any?) { list.openSelected() }
 diff --git a/macos/Sources/RustyFiles/DroidBridge.swift b/macos/Sources/RustyFiles/DroidBridge.swift
 new file mode 100644
-index 0000000..e18e644
+index 0000000..ed1158d
 --- /dev/null
 +++ b/macos/Sources/RustyFiles/DroidBridge.swift
-@@ -0,0 +1,349 @@
+@@ -0,0 +1,362 @@
 +import AppKit
 +
 +extension Notification.Name {
@@ -329,9 +333,22 @@ index 0000000..e18e644
 +
 +    private static let connectLock = NSLock()
 +
++    /// Writes `host.json` beside the installed binary so launching `DroidBridge.app` directly
++    /// shares RustyFiles' `dataDir` & `downloads` instead of spawning a second competing daemon.
++    nonisolated static func registerHost() {
++        guard let program = Addons.program(id) else { return }
++        let fm = FileManager.default
++        let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? dataDir
++        let host: [String: Any] = ["data": dataDir.path, "downloads": downloads.path]
++        if let d = try? JSONSerialization.data(withJSONObject: host, options: [.prettyPrinted, .withoutEscapingSlashes]) {
++            try? d.write(to: program.deletingLastPathComponent().appendingPathComponent("host.json"), options: .atomic)
++        }
++    }
++
 +    static func connect() throws -> Rpc {
 +        connectLock.lock()
 +        defer { connectLock.unlock() }
++        registerHost()
 +        if let r = readRpc(), answers(r) { return r }
 +        guard let program = Addons.program(id) else {
 +            throw FileOps.Failure(message: String(localized: "DroidBridge is not installed: Settings › Add-ons installs it."))
@@ -507,10 +524,10 @@ index 0000000..e18e644
 +}
 diff --git a/macos/Sources/RustyFiles/DroidBridgePage.swift b/macos/Sources/RustyFiles/DroidBridgePage.swift
 new file mode 100644
-index 0000000..76e5d5d
+index 0000000..9dd8e9e
 --- /dev/null
 +++ b/macos/Sources/RustyFiles/DroidBridgePage.swift
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,400 @@
 +import AppKit
 +
 +/// Browsing an Android phone's MTP storage inside a RustyFiles tab (`rustyfiles:droidbridge?...`).
@@ -846,7 +863,51 @@ index 0000000..76e5d5d
 +
 +    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
 +        let e = entries[row]
++        let p = Palette.of(tableView)
 +        let id = tableColumn?.identifier.rawValue ?? "name"
++        if id == "name" {
++            let cell = (tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier("name"), owner: nil) as? NSTableCellView)
++                ?? {
++                    let v = NSTableCellView()
++                    v.identifier = NSUserInterfaceItemIdentifier("name")
++                    let img = NSImageView()
++                    img.translatesAutoresizingMaskIntoConstraints = false
++                    img.imageScaling = .scaleProportionallyUpOrDown
++                    let tf = NSTextField(labelWithString: "")
++                    tf.translatesAutoresizingMaskIntoConstraints = false
++                    tf.lineBreakMode = .byTruncatingMiddle
++                    tf.font = Metrics.textSm
++                    v.addSubview(img)
++                    v.addSubview(tf)
++                    v.imageView = img
++                    v.textField = tf
++                    NSLayoutConstraint.activate([
++                        img.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 6),
++                        img.centerYAnchor.constraint(equalTo: v.centerYAnchor),
++                        img.widthAnchor.constraint(equalToConstant: 16),
++                        img.heightAnchor.constraint(equalToConstant: 16),
++                        tf.leadingAnchor.constraint(equalTo: img.trailingAnchor, constant: 8),
++                        tf.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -6),
++                        tf.centerYAnchor.constraint(equalTo: v.centerYAnchor),
++                    ])
++                    return v
++                }()
++            let iconName: String = if e.isDir {
++                "folder"
++            } else {
++                switch e.mime_hint {
++                case "image": "image"
++                case "video": "video"
++                case "audio": "music"
++                default: "file"
++                }
++            }
++            cell.imageView?.image = Icons.named(iconName)
++            cell.imageView?.contentTintColor = e.isDir ? p.accent : p.textSecondary
++            cell.textField?.textColor = p.text
++            cell.textField?.stringValue = e.name
++            return cell
++        }
 +        let cell = (tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier(id), owner: nil) as? NSTextField)
 +            ?? NSTextField(labelWithString: "")
 +        cell.identifier = NSUserInterfaceItemIdentifier(id)
@@ -855,16 +916,14 @@ index 0000000..76e5d5d
 +        switch id {
 +        case "size":
 +            cell.alignment = .right
-+            cell.textColor = Palette.of(self).textSecondary
++            cell.textColor = p.textSecondary
 +            cell.stringValue = e.isDir ? "—" : formatSize(bytes: e.size)
 +        case "date":
 +            cell.alignment = .right
-+            cell.textColor = Palette.of(self).textSecondary
++            cell.textColor = p.textSecondary
 +            cell.stringValue = e.modified_unix_ms.map { ItemDisplay.date($0, style: AppSettings.dateStyle) } ?? "—"
 +        default:
-+            cell.alignment = .left
-+            cell.textColor = Palette.of(self).text
-+            cell.stringValue = (e.isDir ? "📁 " : "") + e.name
++            break
 +        }
 +        return cell
 +    }

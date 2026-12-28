@@ -88,32 +88,46 @@ impl Look {
             Material::Solid
         } else {
             match v["material"].as_str() {
-                Some("acrylic") => Material::Acrylic,
-                _ => Material::Solid,
+                Some("solid") => Material::Solid,
+                Some("acrylic") | Some("glass") | Some("translucent") => Material::Acrylic,
+                _ => Material::Acrylic,
             }
         };
+        let glassy = material == Material::Acrylic;
         let c = &v["colors"];
         let get = |key: &str, d, l| {
             color(&c[key]).unwrap_or_else(|| rgba(if dark { d } else { l }).into())
         };
         let mut palette = Palette {
-            window: get("window", 0x1c1c1eff, 0xf5f5f7ff),
-            sidebar: get("sidebar", 0x242426ff, 0xebebedff),
-            content: get("content", 0x18181aff, 0xffffffff),
-            card: get("card", 0x2a2a2dff, 0xf8f8faff),
-            text: get("text", 0xfffffff0, 0x141416ff),
-            secondary: get("text_secondary", 0xffffffa8, 0x5c5c64ff),
-            tertiary: get("text_tertiary", 0xffffff6e, 0x8a8a94ff),
-            border: get("border", 0xffffff18, 0x00000018),
-            divider: get("divider", 0xffffff14, 0x00000012),
+            window: get(
+                "window",
+                if glassy { 0x2020207a } else { 0x202020ff },
+                if glassy { 0xf3f3f388 } else { 0xf3f3f3ff },
+            ),
+            sidebar: get("sidebar", 0x00000000, 0x00000000),
+            content: get(
+                "content",
+                if glassy { 0x161618cc } else { 0x161618ff },
+                if glassy { 0xffffffd8 } else { 0xffffffff },
+            ),
+            card: get(
+                "card",
+                if glassy { 0x2c2c2ed8 } else { 0x2c2c2eff },
+                if glassy { 0xf9f9fae6 } else { 0xf9f9faff },
+            ),
+            text: get("text", 0xfffffff0, 0x000000e6),
+            secondary: get("text_secondary", 0xffffffb3, 0x0000009e),
+            tertiary: get("text_tertiary", 0xffffff75, 0x00000073),
+            border: get("border", 0xffffff16, 0x00000014),
+            divider: get("divider", 0xffffff12, 0x00000010),
             accent: color(&c["accent"])
                 .or_else(|| color(&v["accent"]))
-                .unwrap_or_else(|| gpui::rgb(if dark { 0x34d399 } else { 0x15803d }).into()),
-            accent_text: get("accent_text", 0x052e16ff, 0xffffffff),
-            hover: get("hover", 0xffffff10, 0x00000008),
-            pressed: get("pressed", 0xffffff1c, 0x00000012),
-            selection: get("selection", 0x34d39924, 0x15803d1a),
-            danger: get("danger", 0xf87171ff, 0xdc2626ff),
+                .unwrap_or_else(|| gpui::rgb(if dark { 0x60cdff } else { 0x005fb8 }).into()),
+            accent_text: get("accent_text", 0x000000e6, 0xffffffff),
+            hover: get("hover", 0xffffff10, 0x0000000a),
+            pressed: get("pressed", 0xffffff1a, 0x00000012),
+            selection: get("selection", 0xffffff15, 0x0000000e),
+            danger: get("danger", 0xff99a4ff, 0xc42b1cff),
             success: gpui::rgb(if dark { 0x4ade80 } else { 0x16a34a }).into(),
             warning: gpui::rgb(if dark { 0xfbbf24 } else { 0xd97706 }).into(),
         };
@@ -180,6 +194,7 @@ mod tests {
     fn resolves_system_light_and_dark_themes_and_look_json() {
         let light = Look::resolve(None, "light", true, None);
         assert_eq!(light.appearance(), Some(WindowAppearance::Light));
+        assert_eq!(light.background(), WindowBackgroundAppearance::Blurred);
 
         let look_json = br##"{
             "version": 1,

@@ -29,10 +29,20 @@ impl Places {
         let home = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
-        let default_data = home
+        let rf_data = home
             .join("Library")
             .join("Application Support")
-            .join("DroidBridge");
+            .join("rustyfiles")
+            .join("droidbridge");
+        let default_data = if dir.to_string_lossy().contains("rustyfiles/addons/droidbridge")
+            || rf_data.join("rpc.json").is_file()
+        {
+            rf_data
+        } else {
+            home.join("Library")
+                .join("Application Support")
+                .join("DroidBridge")
+        };
         let default_downloads = home.join("Downloads");
         Self {
             data: path("data").unwrap_or(default_data),

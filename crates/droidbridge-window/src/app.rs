@@ -120,10 +120,10 @@ impl DroidBridgeApp {
         })
         .detach();
 
-        // Watch look.json for RustyFiles theme updates
+        // Watch look.json & system Dark/Light mode changes live
         cx.spawn_in(window, async move |this, cx| {
             loop {
-                cx.background_executor().timer(Duration::from_secs(2)).await;
+                cx.background_executor().timer(Duration::from_millis(750)).await;
                 let Ok((old, dark)) = this.update_in(cx, |v, _, cx| {
                     (v.look.clone(), rf_ui::theme::dark(cx.window_appearance()))
                 }) else {
