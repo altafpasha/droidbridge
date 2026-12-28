@@ -19,7 +19,7 @@ See [docs/security-model.md](docs/security-model.md) for implementation referenc
 If you discover a security vulnerability (especially around local RPC authentication bypass, path traversal, privilege escalation, or memory/USB parsing issues):
 
 1. **Do not** open a public GitHub issue with exploit details before maintainers can investigate.
-2. Report privately via GitHub **Security Advisories** (**Security → Advisories → Report a vulnerability**) on `gelenmedya/droidbridge`.
+2. Report privately via GitHub **Security Advisories** (**Security → Advisories → Report a vulnerability**) on `altafpasha/droidbridge`.
 3. Include affected versions, reproduction steps, and impact assessment.
 
 Maintainers will acknowledge reports promptly, validate fixes in code and tests, and coordinate advisory notes with release updates.

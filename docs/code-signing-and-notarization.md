@@ -34,4 +34,4 @@ Local builds produced via `scripts/package-macos.sh` without Apple Developer cre
 - `APPLE_SIGN_IDENTITY`: Certificate common name, e.g., `Developer ID Application: <Org> (<TEAMID>)`.
 - `NOTARY_APPLE_ID`, `NOTARY_APP_PASSWORD`, `NOTARY_TEAM_ID` (or App Store Connect API key credentials) to store a keychain profile for `xcrun notarytool`.
 
-Until those secrets are provisioned on `gelenmedya/droidbridge`, tagged workflows build unsigned/ad-hoc-signed archives and skip notarization cleanly instead of failing.
+Until those secrets are provisioned on `altafpasha/droidbridge`, tagged workflows build unsigned/ad-hoc-signed archives and skip notarization cleanly instead of failing.

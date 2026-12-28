@@ -166,7 +166,7 @@ index 0000000..ed1158d
 +    static let rfDroidBridgeChanged = Notification.Name("rustyfiles.droidbridgeChanged")
 +}
 +
-+/// rustyfiles' macOS host adapter for DroidBridge (`gelenmedya/droidbridge`), the USB MTP
++/// rustyfiles' macOS host adapter for DroidBridge (`altafpasha/droidbridge`), the USB MTP
 +/// Android file manager add-on. Starts `droidbridge serve --data <dir> --downloads <dir>`,
 +/// discovers `rpc.json`, talks loopback JSON-RPC 2.0, exposes connected phones in the sidebar,
 +/// and tracks transfers as Status Center cards.

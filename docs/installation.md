@@ -2,7 +2,7 @@
 
 ## Option 1: Install as a RustyFiles Add-on
 
-Once a release tag is published on `gelenmedya/droidbridge` and `addons.json` is merged in `gelenmedya/rustyfiles` (alongside the macOS host adapter):
+Once a release tag is published on `altafpasha/droidbridge` and `addons.json` is merged in `gelenmedya/rustyfiles` (alongside the macOS host adapter):
 
 1. Open **RustyFiles → Settings → Add-ons**.
 2. Click **Install** next to **DroidBridge**.
