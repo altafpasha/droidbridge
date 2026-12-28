@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a bug in DroidBridge or its RustyFiles host integration
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue! Please check [docs/troubleshooting.md](../../docs/troubleshooting.md) first for common USB MTP and permission issues.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - db-mtp-engine (USB / MTP protocol)
+        - droidbridge (Background RPC daemon / CLI)
+        - droidbridge-window (Standalone macOS UI)
+        - RustyFiles integration / Add-on store
+        - Packaging / Release
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version & architecture
+      placeholder: e.g., macOS 15.3 / Apple Silicon (arm64) or Intel (x64)
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android device model & OS version (if hardware-related)
+      placeholder: e.g., OnePlus 13R / Android 15 (USB File Transfer mode)
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1. Connect device...
+        2. Run or open...
+        3. Observe error...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant error messages or terminal output
+      description: Please avoid posting personal filenames if sensitive.
+      render: shell

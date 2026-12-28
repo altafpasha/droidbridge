@@ -1,8 +1,8 @@
+use db_mtp_engine::EngineError;
 use db_mtp_engine::error::ErrorClass;
 use db_mtp_engine::path::{VirtualPath, resolve_conflict_name, validate_segment};
 use db_mtp_engine::transfer::{SpeedTracker, TransferMachine};
 use db_mtp_engine::types::{TransferDirection, TransferState};
-use db_mtp_engine::EngineError;
 
 #[test]
 fn virtual_path_parses_storage_and_nested_segments() {
@@ -11,14 +11,8 @@ fn virtual_path_parses_storage_and_nested_segments() {
     assert_eq!(p.segments, vec!["DCIM", "Camera", "IMG_001.jpg"]);
     assert_eq!(p.canonical(), "00010001/DCIM/Camera/IMG_001.jpg");
     assert_eq!(p.file_name(), Some("IMG_001.jpg"));
-    assert_eq!(
-        p.parent().unwrap().canonical(),
-        "00010001/DCIM/Camera"
-    );
-    assert_eq!(
-        VirtualPath::root("00010001").unwrap().parent(),
-        None
-    );
+    assert_eq!(p.parent().unwrap().canonical(), "00010001/DCIM/Camera");
+    assert_eq!(VirtualPath::root("00010001").unwrap().parent(), None);
 }
 
 #[test]
@@ -33,7 +27,11 @@ fn virtual_path_rejects_traversal_backslashes_and_oversized_names() {
         "nothex/DCIM",
     ] {
         let err = VirtualPath::parse(bad).unwrap_err();
-        assert_eq!(err.class, ErrorClass::InvalidPath, "expected InvalidPath for {bad:?}");
+        assert_eq!(
+            err.class,
+            ErrorClass::InvalidPath,
+            "expected InvalidPath for {bad:?}"
+        );
     }
 
     let long_ascii = "a".repeat(255);
@@ -64,14 +62,8 @@ fn conflict_resolution_generates_unique_case_insensitive_names() {
         resolve_conflict_name(&existing, "photo.jpg"),
         "photo (2).jpg"
     );
-    assert_eq!(
-        resolve_conflict_name(&existing, "README"),
-        "README (1)"
-    );
-    assert_eq!(
-        resolve_conflict_name(&existing, "notes.txt"),
-        "notes.txt"
-    );
+    assert_eq!(resolve_conflict_name(&existing, "README"), "README (1)");
+    assert_eq!(resolve_conflict_name(&existing, "notes.txt"), "notes.txt");
 }
 
 #[test]

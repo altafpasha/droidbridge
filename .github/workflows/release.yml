@@ -9,9 +9,10 @@ permissions:
 
 jobs:
   build:
-    name: build (${{ matrix.arch }})
+    name: Build (${{ matrix.arch }})
     runs-on: macos-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - target: aarch64-apple-darwin
@@ -23,13 +24,19 @@ jobs:
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
+          components: rustfmt, clippy
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
-      - name: Run engine & service tests
+          shared-key: release-${{ matrix.arch }}
+      - name: Verify formatting, clippy, docs & workspace tests
         if: matrix.arch == 'macos-arm64'
-        run: cargo test --locked -p db-mtp-engine -p droidbridge -p droidbridge-window
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --locked -p db-mtp-engine -p droidbridge -p droidbridge-window
+          python3 scripts/check-docs.py
+          python3 scripts/verify-addons-entry.py docs/addons-entry.json
       - name: Import Apple Developer ID certificate (if configured)
         if: env.APPLE_CERT_P12 != ''
         env:
@@ -58,11 +65,12 @@ jobs:
       - name: Package macOS bundle
         env:
           APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
-          NOTARY_PROFILE: ${{ secrets.APPLE_ID != '' && 'droidbridge-notary' || '' }}
+          NOTARY_PROFILE: ${{ env.APPLE_ID != '' && 'droidbridge-notary' || '' }}
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           chmod +x scripts/package-macos.sh
           ./scripts/package-macos.sh "${{ matrix.target }}" "${{ matrix.arch }}" dist
+          codesign --verify --strict --deep "dist/stage-${{ matrix.arch }}/DroidBridge.app"
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -79,6 +87,23 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      - name: Generate release notes
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          {
+            echo "## DroidBridge $v"
+            echo ""
+            echo "Native macOS Android USB MTP file manager and [RustyFiles](https://github.com/gelenmedya/rustyfiles) add-on."
+            echo ""
+            echo "### Artifacts & SHA-256 Checksums"
+            echo '```text'
+            cat droidbridge-*.zip.sha256
+            echo '```'
+            echo ""
+            echo "### Notes"
+            echo "- \`macos-arm64\` built and tested on \`macos-latest\`; \`macos-x64\` cross-compiled for Intel Macs."
+            echo "- Hardware USB MTP tested locally on OnePlus 13R (macOS arm64)."
+          } > release-notes.md
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,5 +112,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --title "DroidBridge $v" \
-            --notes "DroidBridge $v for macOS (Apple Silicon and Intel). Install via RustyFiles Settings > Add-ons." \
+            --notes-file release-notes.md \
             droidbridge-*.zip droidbridge-*.zip.sha256

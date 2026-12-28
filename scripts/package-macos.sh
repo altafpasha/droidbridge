@@ -29,9 +29,9 @@ cp "$BIN_DIR/droidbridge-window" "$APP/Contents/MacOS/droidbridge-window"
 chmod +x "$APP/Contents/MacOS/droidbridge" "$APP/Contents/MacOS/droidbridge-window"
 sed "s/__VERSION__/$VERSION/g" assets/Info.plist > "$APP/Contents/Info.plist"
 
-# Build AppIcon.icns from assets/droidbridge.svg via AppKit
+# Build AppIcon.icns via AppKit/CoreGraphics
 if command -v swift >/dev/null 2>&1; then
-    swift -module-cache-path /tmp/swift-cache scripts/make_icon.swift assets/droidbridge.svg "$APP/Contents/Resources/AppIcon.icns"
+    swift -module-cache-path /tmp/swift-cache scripts/make_icon.swift assets/branding/icon.svg "$APP/Contents/Resources/AppIcon.icns"
 fi
 
 cp LICENSE README.md PRIVACY.md THIRD-PARTY-NOTICES.md "$STAGE/"

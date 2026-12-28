@@ -69,7 +69,10 @@ fn serve(args: &[String]) {
         .unwrap_or(places.downloads);
 
     if let Err(e) = std::fs::create_dir_all(&data_dir) {
-        eprintln!("failed to create data directory {}: {e}", data_dir.display());
+        eprintln!(
+            "failed to create data directory {}: {e}",
+            data_dir.display()
+        );
         std::process::exit(1);
     }
 
@@ -95,7 +98,10 @@ fn serve(args: &[String]) {
             std::process::exit(1);
         }
 
-        eprintln!("droidbridge {} listening on 127.0.0.1:{port}", env!("CARGO_PKG_VERSION"));
+        eprintln!(
+            "droidbridge {} listening on 127.0.0.1:{port}",
+            env!("CARGO_PKG_VERSION")
+        );
 
         let pid = std::process::id();
         let shutdown_hub = Arc::clone(&hub);

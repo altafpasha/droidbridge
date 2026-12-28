@@ -277,6 +277,9 @@ mod tests {
         assert_eq!(bytes(512), "512 B");
         assert_eq!(bytes(1536), "1.5 KB");
         assert_eq!(format_timestamp_ms(None), "—");
-        assert_eq!(format_timestamp_ms(Some(1_700_000_000_000)), "2023-11-14 22:13");
+        assert_eq!(
+            format_timestamp_ms(Some(1_700_000_000_000)),
+            "2023-11-14 22:13"
+        );
     }
 }

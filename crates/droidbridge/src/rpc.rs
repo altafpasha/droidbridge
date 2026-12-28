@@ -67,11 +67,7 @@ pub fn router(hub: Arc<Hub>, port: u16) -> Router {
         .layer(middleware::from_fn_with_state(port, guard_middleware))
 }
 
-async fn guard_middleware(
-    State(port): State<u16>,
-    req: HttpRequest,
-    next: Next,
-) -> Response {
+async fn guard_middleware(State(port): State<u16>, req: HttpRequest, next: Next) -> Response {
     if let Err(status) = check_request(&req, port) {
         return status.into_response();
     }
@@ -111,7 +107,11 @@ pub async fn handle(hub: &Arc<Hub>, body: Value) -> Value {
 
 async fn handle_one(hub: &Arc<Hub>, call: Value) -> Value {
     let Some(obj) = call.as_object() else {
-        return rpc_error(Value::Null, ERR_INVALID_REQUEST, "Request must be an object.");
+        return rpc_error(
+            Value::Null,
+            ERR_INVALID_REQUEST,
+            "Request must be an object.",
+        );
     };
     let id = obj.get("id").cloned().unwrap_or(Value::Null);
     if obj.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
@@ -379,9 +379,10 @@ async fn dispatch(hub: &Arc<Hub>, method: &str, arg: &Value) -> Result<Value, Rp
             let device_id = req_str(arg, "device_id")?;
             let remote_path = req_str(arg, "remote_path")?;
             let vpath = db_mtp_engine::VirtualPath::parse(remote_path).map_err(map_engine_error)?;
-            let remote_name = vpath
-                .file_name()
-                .ok_or((ERR_INVALID_PARAMS, "remote_path must name a file.".to_string()))?;
+            let remote_name = vpath.file_name().ok_or((
+                ERR_INVALID_PARAMS,
+                "remote_path must name a file.".to_string(),
+            ))?;
             let default_dir = hub.options.effective_download_dir(&hub.downloads_dir);
             let local_path = hub
                 .manager
@@ -424,6 +425,9 @@ async fn dispatch(hub: &Arc<Hub>, method: &str, arg: &Value) -> Result<Value, Rp
             let removed = hub.manager.clear_finished_transfers().await;
             Ok(json!({ "removed": removed }))
         }
-        _ => Err((ERR_METHOD_NOT_FOUND, format!("Method '{method}' not found."))),
+        _ => Err((
+            ERR_METHOD_NOT_FOUND,
+            format!("Method '{method}' not found."),
+        )),
     }
 }

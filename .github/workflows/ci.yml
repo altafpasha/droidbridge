@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    name: Format, Lint, Tests & Docs
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-macos
+
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run workspace tests
+        run: cargo test --workspace --locked
+
+      - name: Verify Intel cross-compilation check
+        run: cargo check --release --locked --target x86_64-apple-darwin -p droidbridge -p droidbridge-window
+
+      - name: Validate SVG assets, Markdown links & add-on manifest
+        run: |
+          python3 scripts/check-docs.py
+          python3 scripts/verify-addons-entry.py docs/addons-entry.json
+
+      - name: Smoke-test macOS bundle packaging (arm64)
+        run: |
+          chmod +x scripts/package-macos.sh
+          ./scripts/package-macos.sh aarch64-apple-darwin macos-arm64 dist
+          codesign --verify --strict --deep dist/stage-macos-arm64/DroidBridge.app

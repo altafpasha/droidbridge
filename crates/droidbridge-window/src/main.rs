@@ -31,8 +31,14 @@ impl Placement {
             .find(|b| b.contains(&rect.center()))?;
         rect.size.width = rect.size.width.min(area.size.width);
         rect.size.height = rect.size.height.min(area.size.height);
-        rect.origin.x = rect.origin.x.clamp(area.left(), area.right() - rect.size.width);
-        rect.origin.y = rect.origin.y.clamp(area.top(), area.bottom() - rect.size.height);
+        rect.origin.x = rect
+            .origin
+            .x
+            .clamp(area.left(), area.right() - rect.size.width);
+        rect.origin.y = rect
+            .origin
+            .y
+            .clamp(area.top(), area.bottom() - rect.size.height);
         Some(if self.maximized {
             WindowBounds::Maximized(rect)
         } else {
@@ -111,9 +117,9 @@ fn main() {
             let look = look::Look::resolve(initial_look.as_deref(), &launch_args.theme, dark, None);
             look.install(cx);
 
-            let bounds = saved
-                .and_then(|s| s.bounds(cx))
-                .unwrap_or_else(|| WindowBounds::Windowed(Bounds::centered(None, size(px(1020.), px(660.)), cx)));
+            let bounds = saved.and_then(|s| s.bounds(cx)).unwrap_or_else(|| {
+                WindowBounds::Windowed(Bounds::centered(None, size(px(1020.), px(660.)), cx))
+            });
             let options = WindowOptions {
                 window_bounds: Some(bounds),
                 window_min_size: Some(size(px(640.), px(420.))),

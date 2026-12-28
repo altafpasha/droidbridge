@@ -111,7 +111,10 @@ pub fn normalize_storage_key(raw: &str) -> Result<String, EngineError> {
         ));
     }
     let id = u32::from_str_radix(raw, 16).map_err(|_| {
-        EngineError::new(ErrorClass::InvalidPath, format!("Invalid storage key '{raw}'."))
+        EngineError::new(
+            ErrorClass::InvalidPath,
+            format!("Invalid storage key '{raw}'."),
+        )
     })?;
     Ok(format!("{id:08x}"))
 }
@@ -123,10 +126,7 @@ pub fn validate_segment(segment: &str) -> Result<(), EngineError> {
             format!("Invalid path segment '{segment}'."),
         ));
     }
-    if segment.contains('/')
-        || segment.contains('\\')
-        || segment.chars().any(|c| c.is_control())
-    {
+    if segment.contains('/') || segment.contains('\\') || segment.chars().any(|c| c.is_control()) {
         return Err(EngineError::new(
             ErrorClass::InvalidPath,
             "Path segment contains forbidden characters.",

@@ -87,11 +87,7 @@ pub struct AppLaunchConfig {
 }
 
 impl DroidBridgeApp {
-    pub fn new(
-        config: AppLaunchConfig,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(config: AppLaunchConfig, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let AppLaunchConfig {
             places,
             look,
@@ -109,21 +105,25 @@ impl DroidBridgeApp {
             field.set_context_menu_enabled(false);
             field
         });
-        cx.subscribe_in(&search, window, |this, _, event: &InputEvent, window, cx| {
-            match event {
+        cx.subscribe_in(
+            &search,
+            window,
+            |this, _, event: &InputEvent, window, cx| match event {
                 InputEvent::Change => this.rebuild_entries(cx),
                 InputEvent::PressEnter { .. } => {
                     this.focus.focus(window, cx);
                 }
                 _ => cx.notify(),
-            }
-        })
+            },
+        )
         .detach();
 
         // Watch look.json & system Dark/Light mode changes live
         cx.spawn_in(window, async move |this, cx| {
             loop {
-                cx.background_executor().timer(Duration::from_millis(750)).await;
+                cx.background_executor()
+                    .timer(Duration::from_millis(750))
+                    .await;
                 let Ok((old, dark)) = this.update_in(cx, |v, _, cx| {
                     (v.look.clone(), rf_ui::theme::dark(cx.window_appearance()))
                 }) else {
@@ -292,7 +292,11 @@ impl DroidBridgeApp {
         }
 
         // Refresh active folder when a transfer just finished
-        if had_active && !now_active && self.selected_device_id.is_some() && !self.current_path.is_empty() {
+        if had_active
+            && !now_active
+            && self.selected_device_id.is_some()
+            && !self.current_path.is_empty()
+        {
             self.reload_dir(cx);
         }
         cx.notify();
@@ -320,7 +324,9 @@ impl DroidBridgeApp {
                             {
                                 v.select_device(sel, cx);
                             }
-                        } else if let Some(first) = v.devices.iter().find(|d| d.state != "disconnected") {
+                        } else if let Some(first) =
+                            v.devices.iter().find(|d| d.state != "disconnected")
+                        {
                             v.select_device(first.id.clone(), cx);
                         }
                     }
@@ -343,7 +349,9 @@ impl DroidBridgeApp {
         self.selected_paths.clear();
         self.error = None;
 
-        let Some(client) = self.client.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
         self.browsing = true;
         cx.spawn(async move |this, cx| {
             let res = cx
@@ -354,7 +362,8 @@ impl DroidBridgeApp {
                 match res {
                     Ok(details) => {
                         v.storages = details.storages.clone();
-                        if let Some(slot) = v.devices.iter_mut().find(|d| d.id == details.device.id) {
+                        if let Some(slot) = v.devices.iter_mut().find(|d| d.id == details.device.id)
+                        {
                             *slot = details.device.clone();
                         }
                         v.device_details = Some(details);
@@ -375,7 +384,9 @@ impl DroidBridgeApp {
     }
 
     pub fn disconnect_device(&mut self, device_id: String, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
         cx.spawn(async move |this, cx| {
             let res = cx
                 .background_spawn(async move { client.disconnect_device(&device_id) })
@@ -422,8 +433,12 @@ impl DroidBridgeApp {
     }
 
     pub fn reload_dir(&mut self, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else { return };
-        let Some(device_id) = self.selected_device_id.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        let Some(device_id) = self.selected_device_id.clone() else {
+            return;
+        };
         if self.current_path.is_empty() {
             return;
         }
@@ -454,7 +469,8 @@ impl DroidBridgeApp {
 
     pub fn rebuild_entries(&mut self, cx: &mut Context<Self>) {
         let query = self.search.read(cx).value().to_string();
-        self.visible_entries = sort_and_filter(&self.raw_entries, &query, self.sort_by, self.sort_ascending);
+        self.visible_entries =
+            sort_and_filter(&self.raw_entries, &query, self.sort_by, self.sort_ascending);
         cx.notify();
     }
 
@@ -479,7 +495,12 @@ impl DroidBridgeApp {
         cx.notify();
     }
 
-    pub fn open_rename_modal(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_rename_modal(
+        &mut self,
+        entry: &FileEntry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let name = entry.name.clone();
         let input = cx.new(|cx| {
             let mut st = InputState::new(window, cx).placeholder("New name");
@@ -508,9 +529,15 @@ impl DroidBridgeApp {
     }
 
     pub fn submit_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(modal) = self.modal.take() else { return };
-        let Some(client) = self.client.clone() else { return };
-        let Some(device_id) = self.selected_device_id.clone() else { return };
+        let Some(modal) = self.modal.take() else {
+            return;
+        };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        let Some(device_id) = self.selected_device_id.clone() else {
+            return;
+        };
         self.focus.focus(window, cx);
 
         match modal {
@@ -538,7 +565,11 @@ impl DroidBridgeApp {
                 })
                 .detach();
             }
-            ModalState::Rename { path, original, input } => {
+            ModalState::Rename {
+                path,
+                original,
+                input,
+            } => {
                 let new_name = input.read(cx).value().trim().to_string();
                 if new_name.is_empty() || new_name == original {
                     cx.notify();
@@ -547,7 +578,9 @@ impl DroidBridgeApp {
                 self.busy = true;
                 cx.spawn(async move |this, cx| {
                     let res = cx
-                        .background_spawn(async move { client.rename_entry(&device_id, &path, &new_name) })
+                        .background_spawn(async move {
+                            client.rename_entry(&device_id, &path, &new_name)
+                        })
                         .await;
                     let _ = this.update(cx, |v, cx| {
                         v.busy = false;
@@ -600,8 +633,12 @@ impl DroidBridgeApp {
     }
 
     pub fn upload_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else { return };
-        let Some(device_id) = self.selected_device_id.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        let Some(device_id) = self.selected_device_id.clone() else {
+            return;
+        };
         if self.current_path.is_empty() {
             return;
         }
@@ -613,7 +650,11 @@ impl DroidBridgeApp {
                 if !local.is_file() {
                     continue;
                 }
-                let Some(name) = local.file_name().and_then(|s| s.to_str()).map(str::to_string) else {
+                let Some(name) = local
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .map(str::to_string)
+                else {
                     continue;
                 };
                 let remote = format!("{base}/{name}");
@@ -642,8 +683,12 @@ impl DroidBridgeApp {
         if entry.is_dir() {
             return;
         }
-        let Some(client) = self.client.clone() else { return };
-        let Some(device_id) = self.selected_device_id.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        let Some(device_id) = self.selected_device_id.clone() else {
+            return;
+        };
         let remote = entry.path.clone();
         self.show_transfers = true;
         cx.spawn(async move |this, cx| {
@@ -653,7 +698,8 @@ impl DroidBridgeApp {
             let _ = this.update(cx, |v, cx| {
                 match res {
                     Ok(tx) => {
-                        v.notice = Some(format!("Downloading {} to {}", tx.filename, tx.local_path));
+                        v.notice =
+                            Some(format!("Downloading {} to {}", tx.filename, tx.local_path));
                     }
                     Err(e) => v.error = Some(e),
                 }
@@ -677,7 +723,9 @@ impl DroidBridgeApp {
     }
 
     pub fn cancel_transfer(&mut self, id: String, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
         cx.spawn(async move |this, cx| {
             let res = cx
                 .background_spawn(async move { client.cancel_transfer(&id) })
@@ -693,9 +741,13 @@ impl DroidBridgeApp {
     }
 
     pub fn clear_finished_transfers(&mut self, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
         cx.spawn(async move |this, cx| {
-            let _ = cx.background_spawn(async move { client.clear_finished() }).await;
+            let _ = cx
+                .background_spawn(async move { client.clear_finished() })
+                .await;
             let _ = this.update(cx, |v, cx| {
                 v.transfers.retain(TransferItem::is_active);
                 cx.notify();
@@ -725,7 +777,9 @@ impl DroidBridgeApp {
     }
 
     pub fn update_option(&mut self, patch: serde_json::Value, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else { return };
+        let Some(client) = self.client.clone() else {
+            return;
+        };
         cx.spawn(async move |this, cx| {
             let res = cx
                 .background_spawn(async move { client.set_options(patch) })

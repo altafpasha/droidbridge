@@ -67,7 +67,8 @@ fn constant_time_eq_and_rpc_file_lifecycle() {
 
     let dir = tempfile::tempdir().unwrap();
     write_rpc_file(dir.path(), 55555, &token).unwrap();
-    let v: Value = serde_json::from_slice(&std::fs::read(dir.path().join("rpc.json")).unwrap()).unwrap();
+    let v: Value =
+        serde_json::from_slice(&std::fs::read(dir.path().join("rpc.json")).unwrap()).unwrap();
     assert_eq!(v["port"], 55555);
     assert_eq!(v["token"], token);
     assert_eq!(v["pid"], std::process::id());
@@ -85,10 +86,16 @@ fn constant_time_eq_and_rpc_file_lifecycle() {
 fn options_store_validates_and_persists_atomically() {
     let dir = tempfile::tempdir().unwrap();
     let store = OptionsStore::load(dir.path());
-    assert_eq!(store.get().conflict_policy, db_mtp_engine::ConflictPolicy::Rename);
+    assert_eq!(
+        store.get().conflict_policy,
+        db_mtp_engine::ConflictPolicy::Rename
+    );
 
     let err = store
-        .update(dir.path(), &json!({ "default_download_dir": "relative/path" }))
+        .update(
+            dir.path(),
+            &json!({ "default_download_dir": "relative/path" }),
+        )
         .unwrap_err();
     assert!(err.contains("absolute"));
 
@@ -140,7 +147,9 @@ async fn json_rpc_server_auth_and_end_to_end_virtual_mtp() {
         data.path().to_path_buf(),
         downloads.path().to_path_buf(),
     ));
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
     let port = listener.local_addr().unwrap().port();
     write_rpc_file(data.path(), port, &token).unwrap();
 

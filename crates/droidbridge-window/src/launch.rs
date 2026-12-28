@@ -49,9 +49,17 @@ mod tests {
     #[test]
     fn parses_rustyfiles_theme_lang_and_settings_flags() {
         let out = parse(
-            ["--theme", "dark", "--lang", "en", "--settings", "--unknown", "foo"]
-                .into_iter()
-                .map(String::from),
+            [
+                "--theme",
+                "dark",
+                "--lang",
+                "en",
+                "--settings",
+                "--unknown",
+                "foo",
+            ]
+            .into_iter()
+            .map(String::from),
         );
         assert_eq!(
             out,
@@ -65,11 +73,7 @@ mod tests {
 
     #[test]
     fn parses_device_selection_flag() {
-        let out = parse(
-            ["--device", "PIXEL-9-123"]
-                .into_iter()
-                .map(String::from),
-        );
+        let out = parse(["--device", "PIXEL-9-123"].into_iter().map(String::from));
         assert_eq!(out.page, Page::Browser);
         assert_eq!(out.device_id.as_deref(), Some("PIXEL-9-123"));
     }

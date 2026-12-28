@@ -14,13 +14,13 @@
       "files": {
         "macos-arm64": {
           "url": "https://github.com/gelenmedya/droidbridge/releases/download/v0.1.0/droidbridge-0.1.0-macos-arm64.zip",
-          "sha256": "cc59a09a5dc4ab52324ff6223c8e431f700f359005b245fda2a58fc41e1aeaf7",
-          "size": 7929393
+          "sha256": "4470b682482b9ab8607cb7eae8b705ed3c65abfd139236fd46e70b53528daf00",
+          "size": 8333377
         },
         "macos-x64": {
           "url": "https://github.com/gelenmedya/droidbridge/releases/download/v0.1.0/droidbridge-0.1.0-macos-x64.zip",
-          "sha256": "90af3fa3894493f71e960a3f753bf022f60ff0d9da4991bf846b5cf5c110b532",
-          "size": 8636501
+          "sha256": "4c0ab2b4c58a09d10d811e51d3304067e5ddb08295dc5aa6ec8500fbd20d0227",
+          "size": 9041331
         }
       },
       "_note": "Checksums and sizes above were computed by scripts/package-macos.sh on local release artifacts. Publish tag v0.1.0 on gelenmedya/droidbridge (and recompute hashes from the uploaded GitHub release assets if CI/signing modifies them) before opening a PR to gelenmedya/rustyfiles addons.json."

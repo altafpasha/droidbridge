@@ -355,8 +355,10 @@ impl MtpManager {
             }
         };
 
-        let storage_summaries: Vec<StorageSummary> =
-            storages.iter().map(|s| StorageSummary::from_mtp(s.info())).collect();
+        let storage_summaries: Vec<StorageSummary> = storages
+            .iter()
+            .map(|s| StorageSummary::from_mtp(s.info()))
+            .collect();
         let caps = session.device.capabilities();
         let dev_info = session.device.device_info();
 
@@ -487,7 +489,11 @@ impl MtpManager {
         session: &OpenSession,
         storage_id: u32,
     ) -> Result<Storage, EngineError> {
-        let storages = session.device.storages().await.map_err(EngineError::from_mtp);
+        let storages = session
+            .device
+            .storages()
+            .await
+            .map_err(EngineError::from_mtp);
         let storages = match storages {
             Ok(s) => s,
             Err(e) => {
@@ -557,7 +563,9 @@ impl MtpManager {
         for (idx, seg) in vpath.segments.iter().enumerate() {
             current_path = current_path.join(seg)?;
             if idx + 1 < vpath.segments.len()
-                && let Some(cached) = session.cache_get(storage_id, &current_path.canonical()).await
+                && let Some(cached) = session
+                    .cache_get(storage_id, &current_path.canonical())
+                    .await
             {
                 parent_handle = Some(cached);
                 continue;
@@ -573,7 +581,9 @@ impl MtpManager {
                     .unwrap_or_else(|| VirtualPath::root(&vpath.storage_key).unwrap())
                     .join(&obj.filename);
                 if let Ok(cp) = child_path {
-                    session.cache_put(storage_id, &cp.canonical(), obj.handle).await;
+                    session
+                        .cache_put(storage_id, &cp.canonical(), obj.handle)
+                        .await;
                 }
                 if obj.filename == *seg {
                     matched = Some(obj);
@@ -788,17 +798,21 @@ impl MtpManager {
         validate_segment(new_name)?;
         let vpath = VirtualPath::parse(path)?;
         let parent_vpath = vpath.parent().ok_or_else(|| {
-            EngineError::new(
-                ErrorClass::InvalidPath,
-                "Cannot rename a storage root.",
-            )
+            EngineError::new(ErrorClass::InvalidPath, "Cannot rename a storage root.")
         })?;
         let dest_vpath = parent_vpath.join(new_name)?;
         let session = self.require_session(device_id).await?;
         let mut attempt = 0;
         loop {
             match self
-                .rename_once(device_id, &session, &vpath, &parent_vpath, &dest_vpath, new_name)
+                .rename_once(
+                    device_id,
+                    &session,
+                    &vpath,
+                    &parent_vpath,
+                    &dest_vpath,
+                    new_name,
+                )
                 .await
             {
                 Ok(entry) => return Ok(entry),
@@ -915,7 +929,9 @@ impl MtpManager {
                 let eng = EngineError::from_mtp(err);
                 if matches!(
                     eng.class,
-                    ErrorClass::DeviceDisconnected | ErrorClass::DeviceReset | ErrorClass::StaleHandle
+                    ErrorClass::DeviceDisconnected
+                        | ErrorClass::DeviceReset
+                        | ErrorClass::StaleHandle
                 ) {
                     return Err(eng);
                 }
@@ -949,9 +965,7 @@ impl MtpManager {
                     .and_then(|s| s.to_str())
                     .map(ToOwned::to_owned)
             })
-            .ok_or_else(|| {
-                EngineError::new(ErrorClass::InvalidPath, "Missing target filename.")
-            })?;
+            .ok_or_else(|| EngineError::new(ErrorClass::InvalidPath, "Missing target filename."))?;
         if req.local_path.trim().is_empty() {
             return Err(EngineError::new(
                 ErrorClass::InvalidPath,
@@ -1035,7 +1049,8 @@ impl MtpManager {
             ));
         }
 
-        let local_target = resolve_local_destination(Path::new(&req.local_path), req.conflict_policy)?;
+        let local_target =
+            resolve_local_destination(Path::new(&req.local_path), req.conflict_policy)?;
         let Some(local_target) = local_target else {
             // Skip policy when destination already exists
             tx.machine.lock().await.start(Some(info.size))?;
@@ -1085,7 +1100,10 @@ impl MtpManager {
                         self.record_device_error(&req.device_id, &eng).await;
                     }
                 }
-                return Err(EngineError::new(ErrorClass::Cancelled, "Transfer cancelled."));
+                return Err(EngineError::new(
+                    ErrorClass::Cancelled,
+                    "Transfer cancelled.",
+                ));
             }
 
             match download.next_chunk().await {
@@ -1148,7 +1166,10 @@ impl MtpManager {
         let desired_name = vpath
             .file_name()
             .ok_or_else(|| {
-                EngineError::new(ErrorClass::InvalidPath, "Upload path must include a filename.")
+                EngineError::new(
+                    ErrorClass::InvalidPath,
+                    "Upload path must include a filename.",
+                )
             })?
             .to_string();
         let parent_vpath = vpath.parent().ok_or_else(|| {
@@ -1165,8 +1186,11 @@ impl MtpManager {
             .collect_objects(parent_handle)
             .await
             .map_err(EngineError::from_mtp)?;
-        let sibling_names: Vec<String> =
-            siblings.objects.iter().map(|o| o.filename.clone()).collect();
+        let sibling_names: Vec<String> = siblings
+            .objects
+            .iter()
+            .map(|o| o.filename.clone())
+            .collect();
         let existing = siblings
             .objects
             .iter()
@@ -1196,7 +1220,9 @@ impl MtpManager {
                     .map_err(EngineError::from_mtp)?;
                 desired_name
             }
-            (Some(_), ConflictPolicy::Rename) => resolve_conflict_name(&sibling_names, &desired_name),
+            (Some(_), ConflictPolicy::Rename) => {
+                resolve_conflict_name(&sibling_names, &desired_name)
+            }
             (None, _) => desired_name,
         };
         validate_segment(&final_name)?;
@@ -1235,7 +1261,8 @@ impl MtpManager {
         let machine_handle = &tx.machine;
         let started = Instant::now();
         let mut tracker = SpeedTracker::default();
-        let (prog_tx, mut prog_rx) = tokio::sync::mpsc::unbounded_channel::<(u64, u64, Option<u64>)>();
+        let (prog_tx, mut prog_rx) =
+            tokio::sync::mpsc::unbounded_channel::<(u64, u64, Option<u64>)>();
 
         let upload_fut = async {
             let res = storage
@@ -1258,7 +1285,10 @@ impl MtpManager {
 
         let progress_drain = async {
             while let Some((done, speed, eta)) = prog_rx.recv().await {
-                machine_handle.lock().await.update_progress(done, speed, eta);
+                machine_handle
+                    .lock()
+                    .await
+                    .update_progress(done, speed, eta);
             }
         };
 
@@ -1292,12 +1322,15 @@ impl MtpManager {
     }
 
     pub async fn get_transfer(&self, id: &str) -> Result<TransferRecord, EngineError> {
-        let tx = self.transfers.read().await.get(id).cloned().ok_or_else(|| {
-            EngineError::new(
-                ErrorClass::NotFound,
-                format!("Transfer '{id}' not found."),
-            )
-        })?;
+        let tx = self
+            .transfers
+            .read()
+            .await
+            .get(id)
+            .cloned()
+            .ok_or_else(|| {
+                EngineError::new(ErrorClass::NotFound, format!("Transfer '{id}' not found."))
+            })?;
         Ok(tx.snapshot().await)
     }
 
@@ -1314,12 +1347,15 @@ impl MtpManager {
     }
 
     pub async fn cancel_transfer(&self, id: &str) -> Result<TransferRecord, EngineError> {
-        let tx = self.transfers.read().await.get(id).cloned().ok_or_else(|| {
-            EngineError::new(
-                ErrorClass::NotFound,
-                format!("Transfer '{id}' not found."),
-            )
-        })?;
+        let tx = self
+            .transfers
+            .read()
+            .await
+            .get(id)
+            .cloned()
+            .ok_or_else(|| {
+                EngineError::new(ErrorClass::NotFound, format!("Transfer '{id}' not found."))
+            })?;
         tx.cancel_flag.store(true, Ordering::Release);
         {
             let mut m = tx.machine.lock().await;
@@ -1401,7 +1437,10 @@ async fn delete_recursive(storage: &Storage, root_folder: ObjectHandle) -> Resul
     let mut stack: Vec<(ObjectHandle, bool)> = vec![(root_folder, false)];
     while let Some((handle, expanded)) = stack.pop() {
         if expanded {
-            storage.delete(handle).await.map_err(EngineError::from_mtp)?;
+            storage
+                .delete(handle)
+                .await
+                .map_err(EngineError::from_mtp)?;
         } else {
             let children = storage
                 .collect_objects(Some(handle))
@@ -1444,9 +1483,9 @@ fn resolve_local_destination(
         ConflictPolicy::Skip => Ok(None),
         ConflictPolicy::Overwrite => Ok(Some(target.to_path_buf())),
         ConflictPolicy::Rename => {
-            let parent = target.parent().ok_or_else(|| {
-                EngineError::new(ErrorClass::InvalidPath, "Invalid local path.")
-            })?;
+            let parent = target
+                .parent()
+                .ok_or_else(|| EngineError::new(ErrorClass::InvalidPath, "Invalid local path."))?;
             let desired = target
                 .file_name()
                 .and_then(|s| s.to_str())

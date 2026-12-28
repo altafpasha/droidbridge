@@ -90,8 +90,9 @@ impl OptionsStore {
         }
 
         if let Some(v) = obj.get("conflict_policy") {
-            next.conflict_policy = serde_json::from_value(v.clone())
-                .map_err(|_| "conflict_policy must be rename, fail, skip, or overwrite.".to_string())?;
+            next.conflict_policy = serde_json::from_value(v.clone()).map_err(|_| {
+                "conflict_policy must be rename, fail, skip, or overwrite.".to_string()
+            })?;
         }
         if let Some(v) = obj.get("preserve_timestamps") {
             next.preserve_timestamps = v

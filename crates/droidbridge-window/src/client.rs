@@ -20,12 +20,7 @@ pub struct Places {
 impl Places {
     pub fn read(dir: &Path) -> Self {
         let v: Value = read_json(&dir.join("host.json")).unwrap_or_default();
-        let path = |key: &str| {
-            v[key]
-                .as_str()
-                .filter(|s| !s.is_empty())
-                .map(PathBuf::from)
-        };
+        let path = |key: &str| v[key].as_str().filter(|s| !s.is_empty()).map(PathBuf::from);
         let home = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
@@ -34,7 +29,9 @@ impl Places {
             .join("Application Support")
             .join("rustyfiles")
             .join("droidbridge");
-        let default_data = if dir.to_string_lossy().contains("rustyfiles/addons/droidbridge")
+        let default_data = if dir
+            .to_string_lossy()
+            .contains("rustyfiles/addons/droidbridge")
             || rf_data.join("rpc.json").is_file()
         {
             rf_data
@@ -98,7 +95,9 @@ impl Places {
                 started = true;
             }
             if Instant::now() >= until {
-                return Err("DroidBridge background service did not respond within 15 seconds.".into());
+                return Err(
+                    "DroidBridge background service did not respond within 15 seconds.".into(),
+                );
             }
             std::thread::sleep(Duration::from_millis(150));
         }

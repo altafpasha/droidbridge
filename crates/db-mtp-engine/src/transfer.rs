@@ -143,7 +143,10 @@ impl TransferMachine {
     }
 
     pub fn fail(&mut self, now_ms: i64, message: String) -> Result<(), EngineError> {
-        if !matches!(self.record.state, TransferState::Queued | TransferState::Running) {
+        if !matches!(
+            self.record.state,
+            TransferState::Queued | TransferState::Running
+        ) {
             return Err(EngineError::new(
                 ErrorClass::Protocol,
                 "Transfer is already in a terminal state.",
@@ -158,7 +161,10 @@ impl TransferMachine {
     }
 
     pub fn cancel(&mut self, now_ms: i64) -> Result<(), EngineError> {
-        if !matches!(self.record.state, TransferState::Queued | TransferState::Running) {
+        if !matches!(
+            self.record.state,
+            TransferState::Queued | TransferState::Running
+        ) {
             return Err(EngineError::new(
                 ErrorClass::Protocol,
                 "Transfer is already in a terminal state.",

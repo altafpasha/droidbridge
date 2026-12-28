@@ -1,10 +1,10 @@
 use std::time::Duration;
 
+use db_mtp_engine::MtpManager;
 use db_mtp_engine::error::ErrorClass;
 use db_mtp_engine::types::{
     ConflictPolicy, DeviceState, EntryKind, TransferDirection, TransferRequest, TransferState,
 };
-use db_mtp_engine::MtpManager;
 use mtp_rs::virtual_device::{
     VirtualDeviceConfig, VirtualStorageConfig, register_virtual_device, rekey_virtual_object,
     unregister_virtual_device,
@@ -27,10 +27,7 @@ fn sha256_bytes(data: &[u8]) -> String {
     format!("{:x}", h.finalize())
 }
 
-async fn wait_transfer(
-    mgr: &MtpManager,
-    id: &str,
-) -> db_mtp_engine::TransferRecord {
+async fn wait_transfer(mgr: &MtpManager, id: &str) -> db_mtp_engine::TransferRecord {
     for _ in 0..200 {
         let rec = mgr.get_transfer(id).await.unwrap();
         if matches!(
@@ -84,7 +81,10 @@ async fn virtual_device_crud_stale_handle_and_disconnect_lifecycle() {
     let mgr = MtpManager::new(dl_dir.path().to_path_buf());
 
     let devices = mgr.refresh_devices().await.unwrap();
-    let dev = devices.iter().find(|d| d.id == serial).expect("virtual device listed");
+    let dev = devices
+        .iter()
+        .find(|d| d.id == serial)
+        .expect("virtual device listed");
     assert_eq!(dev.state, DeviceState::Available);
 
     let details = mgr.connect(serial).await.unwrap();
@@ -119,7 +119,10 @@ async fn virtual_device_crud_stale_handle_and_disconnect_lifecycle() {
     assert!(internal.path().join("WorkDocs").is_dir());
 
     // Simulate Android MediaProvider handle re-keying while path cache is warm
-    let _ = mgr.list(serial, &format!("{s0}/DCIM/Camera")).await.unwrap();
+    let _ = mgr
+        .list(serial, &format!("{s0}/DCIM/Camera"))
+        .await
+        .unwrap();
     let rekeyed = rekey_virtual_object(serial, std::path::Path::new("DCIM/Camera/hello.txt"));
     assert!(rekeyed.is_some());
     let stat_after_rekey = mgr
@@ -192,7 +195,12 @@ async fn streaming_large_file_upload_download_and_conflicts() {
         .await
         .unwrap();
     let up_done = wait_transfer(&mgr, &up_tx.id).await;
-    assert_eq!(up_done.state, TransferState::Completed, "err={:?}", up_done.error);
+    assert_eq!(
+        up_done.state,
+        TransferState::Completed,
+        "err={:?}",
+        up_done.error
+    );
     assert_eq!(up_done.bytes_transferred, payload.len() as u64);
 
     // Verify conflict policy Rename uploads as "big-video (1).bin"
@@ -223,7 +231,12 @@ async fn streaming_large_file_upload_download_and_conflicts() {
         .await
         .unwrap();
     let dl_done = wait_transfer(&mgr, &dl_tx.id).await;
-    assert_eq!(dl_done.state, TransferState::Completed, "err={:?}", dl_done.error);
+    assert_eq!(
+        dl_done.state,
+        TransferState::Completed,
+        "err={:?}",
+        dl_done.error
+    );
     let actual_bytes = std::fs::read(&dst_path).unwrap();
     assert_eq!(sha256_bytes(&actual_bytes), expected_hash);
 

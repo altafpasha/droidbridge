@@ -9,7 +9,11 @@ pub struct DeviceId(pub String);
 
 impl DeviceId {
     pub fn from_mtp_info(info: &MtpDeviceInfo) -> Self {
-        if let Some(serial) = info.serial_number.as_deref().map(str::trim).filter(|s| !s.is_empty())
+        if let Some(serial) = info
+            .serial_number
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
         {
             Self(serial.to_string())
         } else {
@@ -56,14 +60,23 @@ impl DeviceSummary {
     ) -> Self {
         let id = DeviceId::from_mtp_info(info).0;
         let name = match (
-            info.manufacturer.as_deref().map(str::trim).filter(|s| !s.is_empty()),
-            info.product.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+            info.manufacturer
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
+            info.product
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
         ) {
             (Some(m), Some(p)) if p.to_lowercase().starts_with(&m.to_lowercase()) => p.to_string(),
             (Some(m), Some(p)) => format!("{m} {p}"),
             (None, Some(p)) => p.to_string(),
             (Some(m), None) => format!("{m} Android Device"),
-            (None, None) => format!("Android USB Device ({:04x}:{:04x})", info.vendor_id, info.product_id),
+            (None, None) => format!(
+                "Android USB Device ({:04x}:{:04x})",
+                info.vendor_id, info.product_id
+            ),
         };
         let usb_speed = info.speed.map(format_usb_speed);
         Self {

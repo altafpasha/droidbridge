@@ -67,7 +67,12 @@ impl Look {
         }
     }
 
-    pub fn resolve(data: Option<&[u8]>, fallback: &str, system_dark: bool, last: Option<&Self>) -> Self {
+    pub fn resolve(
+        data: Option<&[u8]>,
+        fallback: &str,
+        system_dark: bool,
+        last: Option<&Self>,
+    ) -> Self {
         let parsed = data
             .and_then(|s| serde_json::from_slice::<Value>(s).ok())
             .filter(|v| v["version"] == 1 && v["theme"].is_string() && v["colors"].is_object());
@@ -143,7 +148,9 @@ impl Look {
             named: matches!(theme, "light" | "dark" | "black"),
             font: v["font"].as_str().unwrap_or_default().to_string(),
             rem: 16. * v["text_percent"].as_u64().unwrap_or(100).clamp(75, 200) as f32 / 100.,
-            animations: v["animations"].as_bool().unwrap_or(v["animations"] != "off"),
+            animations: v["animations"]
+                .as_bool()
+                .unwrap_or(v["animations"] != "off"),
         }
     }
 

@@ -8,9 +8,7 @@ use serde_json::json;
 use crate::app::{DroidBridgeApp, ModalState};
 use crate::launch::Page;
 use crate::look::Palette;
-use crate::model::{
-    DeviceSummary, FileEntry, SortBy, breadcrumbs, bytes, format_timestamp_ms,
-};
+use crate::model::{DeviceSummary, FileEntry, SortBy, breadcrumbs, bytes, format_timestamp_ms};
 
 fn btn(id: impl Into<ElementId>, label: impl Into<SharedString>, p: Palette) -> Stateful<Div> {
     let label = label.into();
@@ -121,24 +119,23 @@ impl DroidBridgeApp {
                 .child(img(self.logo.clone()).size(rems(1.375)).flex_shrink_0())
                 .child(ty::LABEL.apply(div()).child("DroidBridge"))
                 .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .justify_center()
-                        .child(div().id("search-box").occlude().w_full().max_w(rems(22.)).child(search_field)),
+                    h_flex().flex_1().min_w_0().justify_center().child(
+                        div()
+                            .id("search-box")
+                            .occlude()
+                            .w_full()
+                            .max_w(rems(22.))
+                            .child(search_field),
+                    ),
                 )
                 .child(
                     icon_btn(I::RefreshCw, "Refresh USB devices", p)
                         .occlude()
                         .on_click(cx.listener(|v, _, _, cx| v.refresh_devices(cx))),
                 )
-                .child(
-                    icon_btn(I::Settings, "Settings", p)
-                        .occlude()
-                        .on_click(cx.listener(|v, _, window, cx| {
-                            v.navigate_page(Page::Settings, window, cx)
-                        })),
-                )
+                .child(icon_btn(I::Settings, "Settings", p).occlude().on_click(
+                    cx.listener(|v, _, window, cx| v.navigate_page(Page::Settings, window, cx)),
+                ))
         };
 
         TitleBar {
@@ -164,22 +161,25 @@ impl DroidBridgeApp {
         let mut device_list = v_flex().gap(space::XXS);
 
         if self.devices.is_empty() {
-            device_list = device_list.child(
-                v_flex()
-                    .p(space::SM)
-                    .gap(space::XS)
-                    .rounded(radius::MEDIUM)
-                    .bg(p.card)
-                    .border(BORDER)
-                    .border_color(p.border)
-                    .child(ty::CAPTION.apply(div()).text_color(p.secondary).child("No Android phones detected"))
-                    .child(
-                        ty::CAPTION
-                            .apply(div())
-                            .text_color(p.tertiary)
-                            .child("Connect via USB, unlock the phone, and pick File Transfer (MTP)."),
-                    ),
-            );
+            device_list =
+                device_list.child(
+                    v_flex()
+                        .p(space::SM)
+                        .gap(space::XS)
+                        .rounded(radius::MEDIUM)
+                        .bg(p.card)
+                        .border(BORDER)
+                        .border_color(p.border)
+                        .child(
+                            ty::CAPTION
+                                .apply(div())
+                                .text_color(p.secondary)
+                                .child("No Android phones detected"),
+                        )
+                        .child(ty::CAPTION.apply(div()).text_color(p.tertiary).child(
+                            "Connect via USB, unlock the phone, and pick File Transfer (MTP).",
+                        )),
+                );
         } else {
             for dev in &self.devices {
                 let selected = self.selected_device_id.as_ref() == Some(&dev.id);
@@ -194,17 +194,15 @@ impl DroidBridgeApp {
                         .rounded(radius::MEDIUM)
                         .justify_start()
                         .when(selected, |d| {
-                            d.bg(p.selection)
-                                .border_color(p.border)
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .left_0()
-                                        .w(px(2.))
-                                        .h(rems(1.))
-                                        .rounded_full()
-                                        .bg(p.accent),
-                                )
+                            d.bg(p.selection).border_color(p.border).child(
+                                div()
+                                    .absolute()
+                                    .left_0()
+                                    .w(px(2.))
+                                    .h(rems(1.))
+                                    .rounded_full()
+                                    .bg(p.accent),
+                            )
                         })
                         .child(
                             v_flex()
@@ -215,7 +213,11 @@ impl DroidBridgeApp {
                                     h_flex()
                                         .gap(space::XS)
                                         .items_center()
-                                        .child(Icon::new(status_icon).size(icon::SM).text_color(status_color))
+                                        .child(
+                                            Icon::new(status_icon)
+                                                .size(icon::SM)
+                                                .text_color(status_color),
+                                        )
                                         .child(
                                             ty::BODY
                                                 .apply(div())
@@ -239,20 +241,26 @@ impl DroidBridgeApp {
                                         .when(dev.state == "ready", |d| {
                                             let disc_id = dev.id.clone();
                                             d.child(
-                                                btn(("disc", dev.location_id as usize), "Disconnect", p)
-                                                    .px(space::XS)
-                                                    .h(rems(1.25))
-                                                    .text_color(p.secondary)
-                                                    .child(ty::CAPTION.apply(div()).child("Eject"))
-                                                    .on_click(cx.listener(move |v, _, _, cx| {
-                                                        cx.stop_propagation();
-                                                        v.disconnect_device(disc_id.clone(), cx);
-                                                    })),
+                                                btn(
+                                                    ("disc", dev.location_id as usize),
+                                                    "Disconnect",
+                                                    p,
+                                                )
+                                                .px(space::XS)
+                                                .h(rems(1.25))
+                                                .text_color(p.secondary)
+                                                .child(ty::CAPTION.apply(div()).child("Eject"))
+                                                .on_click(cx.listener(move |v, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    v.disconnect_device(disc_id.clone(), cx);
+                                                })),
                                             )
                                         }),
                                 ),
                         )
-                        .on_click(cx.listener(move |v, _, _, cx| v.select_device(dev_id.clone(), cx))),
+                        .on_click(
+                            cx.listener(move |v, _, _, cx| v.select_device(dev_id.clone(), cx)),
+                        ),
                 );
             }
         }
@@ -268,60 +276,74 @@ impl DroidBridgeApp {
                 0.0
             };
             storage_list = storage_list.child(
-                btn(("storage", st.storage_id as usize), st.description.clone(), p)
-                    .w_full()
-                    .relative()
-                    .px(space::SM)
-                    .py(space::XS)
-                    .rounded(radius::MEDIUM)
-                    .justify_start()
-                    .when(selected, |d| {
-                        d.bg(p.selection).child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .w(px(2.))
-                                .h(rems(1.))
-                                .rounded_full()
-                                .bg(p.accent),
-                        )
-                    })
-                    .child(
-                        v_flex()
-                            .w_full()
-                            .min_w_0()
-                            .gap(px(4.))
-                            .child(
-                                h_flex()
-                                    .gap(space::XS)
-                                    .items_center()
-                                    .child(Icon::new(I::HardDrive).size(icon::SM).text_color(if selected { p.accent } else { p.secondary }))
-                                    .child(ty::BODY.apply(div()).flex_1().min_w_0().truncate().child(st.description.clone())),
-                            )
-                            .when(st.total_capacity > 0, |d| {
-                                d.child(
-                                    div()
-                                        .w_full()
-                                        .h(px(4.))
-                                        .rounded_full()
-                                        .bg(p.divider)
-                                        .child(
-                                            div()
-                                                .h_full()
-                                                .w(relative(frac))
-                                                .rounded_full()
-                                                .bg(if frac > 0.9 { p.danger } else { p.accent }),
-                                        ),
+                btn(
+                    ("storage", st.storage_id as usize),
+                    st.description.clone(),
+                    p,
+                )
+                .w_full()
+                .relative()
+                .px(space::SM)
+                .py(space::XS)
+                .rounded(radius::MEDIUM)
+                .justify_start()
+                .when(selected, |d| {
+                    d.bg(p.selection).child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .w(px(2.))
+                            .h(rems(1.))
+                            .rounded_full()
+                            .bg(p.accent),
+                    )
+                })
+                .child(
+                    v_flex()
+                        .w_full()
+                        .min_w_0()
+                        .gap(px(4.))
+                        .child(
+                            h_flex()
+                                .gap(space::XS)
+                                .items_center()
+                                .child(
+                                    Icon::new(I::HardDrive)
+                                        .size(icon::SM)
+                                        .text_color(if selected { p.accent } else { p.secondary }),
                                 )
                                 .child(
-                                    ty::CAPTION
+                                    ty::BODY
                                         .apply(div())
-                                        .text_color(p.tertiary)
-                                        .child(format!("{} free of {}", bytes(st.free_space), bytes(st.total_capacity))),
-                                )
-                            }),
-                    )
-                    .on_click(cx.listener(move |v, _, _, cx| v.select_storage(key.clone(), cx))),
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .child(st.description.clone()),
+                                ),
+                        )
+                        .when(st.total_capacity > 0, |d| {
+                            d.child(
+                                div().w_full().h(px(4.)).rounded_full().bg(p.divider).child(
+                                    div()
+                                        .h_full()
+                                        .w(relative(frac))
+                                        .rounded_full()
+                                        .bg(if frac > 0.9 { p.danger } else { p.accent }),
+                                ),
+                            )
+                            .child(
+                                ty::CAPTION
+                                    .apply(div())
+                                    .text_color(p.tertiary)
+                                    .child(format!(
+                                        "{} free of {}",
+                                        bytes(st.free_space),
+                                        bytes(st.total_capacity)
+                                    )),
+                            )
+                        }),
+                )
+                .on_click(cx.listener(move |v, _, _, cx| v.select_storage(key.clone(), cx))),
             );
         }
 
@@ -340,7 +362,12 @@ impl DroidBridgeApp {
                             .justify_between()
                             .items_center()
                             .px(space::XS)
-                            .child(ty::CAPTION.apply(div()).text_color(p.secondary).child("ANDROID DEVICES"))
+                            .child(
+                                ty::CAPTION
+                                    .apply(div())
+                                    .text_color(p.secondary)
+                                    .child("ANDROID DEVICES"),
+                            )
                             .child(
                                 btn("scan-usb", "Scan USB", p)
                                     .px(space::XS)
@@ -356,7 +383,13 @@ impl DroidBridgeApp {
                 d.child(div().h(BORDER).bg(p.divider)).child(
                     v_flex()
                         .gap(space::XS)
-                        .child(ty::CAPTION.apply(div()).px(space::XS).text_color(p.secondary).child("STORAGE VOLUMES"))
+                        .child(
+                            ty::CAPTION
+                                .apply(div())
+                                .px(space::XS)
+                                .text_color(p.secondary)
+                                .child("STORAGE VOLUMES"),
+                        )
                         .child(storage_list),
                 )
             })
@@ -376,7 +409,11 @@ impl DroidBridgeApp {
                         } else {
                             format!("{} transfer(s)", self.transfers.len())
                         }))
-                        .child(Icon::new(I::PanelBottom).size(icon::SM).text_color(p.secondary))
+                        .child(
+                            Icon::new(I::PanelBottom)
+                                .size(icon::SM)
+                                .text_color(p.secondary),
+                        )
                         .on_click(cx.listener(|v, _, _, cx| {
                             v.show_transfers = !v.show_transfers;
                             cx.notify();
@@ -401,10 +438,19 @@ impl DroidBridgeApp {
             .iter()
             .any(|e| !e.is_dir() && self.selected_paths.contains(&e.path));
 
-        let mut crumb_row = h_flex().flex_1().min_w_0().items_center().gap(px(2.)).overflow_hidden();
+        let mut crumb_row = h_flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .gap(px(2.))
+            .overflow_hidden();
         for (idx, c) in crumbs.iter().enumerate() {
             if idx > 0 {
-                crumb_row = crumb_row.child(Icon::new(I::ChevronRight).size(icon::XS).text_color(p.tertiary));
+                crumb_row = crumb_row.child(
+                    Icon::new(I::ChevronRight)
+                        .size(icon::XS)
+                        .text_color(p.tertiary),
+                );
             }
             let target = c.path.clone();
             let is_last = idx + 1 == crumbs.len();
@@ -439,9 +485,15 @@ impl DroidBridgeApp {
                     btn("new-folder", "New folder", p)
                         .h(rems(1.875))
                         .px(space::SM)
-                        .child(Icon::new(I::FolderPlus).size(icon::SM).text_color(p.secondary))
+                        .child(
+                            Icon::new(I::FolderPlus)
+                                .size(icon::SM)
+                                .text_color(p.secondary),
+                        )
                         .child(ty::CAPTION.apply(div()).child("New Folder"))
-                        .on_click(cx.listener(|v, _, window, cx| v.open_new_folder_modal(window, cx))),
+                        .on_click(
+                            cx.listener(|v, _, window, cx| v.open_new_folder_modal(window, cx)),
+                        ),
                 )
                 .child(
                     btn("upload", "Upload files from Mac", p)
@@ -509,7 +561,11 @@ impl DroidBridgeApp {
                     .bg(p.warning.opacity(0.14))
                     .border_b(BORDER)
                     .border_color(p.warning.opacity(0.35))
-                    .child(Icon::new(I::TriangleAlert).size(icon::MD).text_color(p.warning))
+                    .child(
+                        Icon::new(I::TriangleAlert)
+                            .size(icon::MD)
+                            .text_color(p.warning),
+                    )
                     .child(ty::CAPTION.apply(div()).flex_1().child(msg.clone()))
                     .child(
                         btn("retry-connect", "Retry connection", p)
@@ -518,7 +574,9 @@ impl DroidBridgeApp {
                             .bg(p.card)
                             .border_color(p.border)
                             .child(ty::CAPTION.apply(div()).child("Retry"))
-                            .on_click(cx.listener(move |v, _, _, cx| v.select_device(dev_id.clone(), cx))),
+                            .on_click(
+                                cx.listener(move |v, _, _, cx| v.select_device(dev_id.clone(), cx)),
+                            ),
                     ),
             );
         }
@@ -533,12 +591,24 @@ impl DroidBridgeApp {
                     .bg(p.danger.opacity(0.14))
                     .border_b(BORDER)
                     .border_color(p.danger.opacity(0.35))
-                    .child(Icon::new(I::CircleAlert).size(icon::MD).text_color(p.danger))
-                    .child(ty::CAPTION.apply(div()).flex_1().text_color(p.danger).child(err.clone()))
-                    .child(icon_btn(I::X, "Dismiss error", p).on_click(cx.listener(|v, _, _, cx| {
-                        v.error = None;
-                        cx.notify();
-                    }))),
+                    .child(
+                        Icon::new(I::CircleAlert)
+                            .size(icon::MD)
+                            .text_color(p.danger),
+                    )
+                    .child(
+                        ty::CAPTION
+                            .apply(div())
+                            .flex_1()
+                            .text_color(p.danger)
+                            .child(err.clone()),
+                    )
+                    .child(icon_btn(I::X, "Dismiss error", p).on_click(cx.listener(
+                        |v, _, _, cx| {
+                            v.error = None;
+                            cx.notify();
+                        },
+                    ))),
             );
         }
 
@@ -553,11 +623,19 @@ impl DroidBridgeApp {
                     .border_b(BORDER)
                     .border_color(p.divider)
                     .child(Icon::new(I::Info).size(icon::MD).text_color(p.accent))
-                    .child(ty::CAPTION.apply(div()).flex_1().text_color(p.secondary).child(note.clone()))
-                    .child(icon_btn(I::X, "Dismiss notice", p).on_click(cx.listener(|v, _, _, cx| {
-                        v.notice = None;
-                        cx.notify();
-                    }))),
+                    .child(
+                        ty::CAPTION
+                            .apply(div())
+                            .flex_1()
+                            .text_color(p.secondary)
+                            .child(note.clone()),
+                    )
+                    .child(icon_btn(I::X, "Dismiss notice", p).on_click(cx.listener(
+                        |v, _, _, cx| {
+                            v.notice = None;
+                            cx.notify();
+                        },
+                    ))),
             );
         }
 
@@ -567,9 +645,19 @@ impl DroidBridgeApp {
     fn empty_browser(&self, cx: &Context<Self>) -> Div {
         let p = self.look.palette;
         let (icon_name, title, subtitle, action_label) = if self.loading || self.browsing {
-            (I::LoaderCircle, "Connecting to DroidBridge…", "Reading device storage over USB MTP.", None)
+            (
+                I::LoaderCircle,
+                "Connecting to DroidBridge…",
+                "Reading device storage over USB MTP.",
+                None,
+            )
         } else if let Some(msg) = &self.offline {
-            (I::CircleAlert, "Background service unavailable", msg.as_str(), Some("Reconnect"))
+            (
+                I::CircleAlert,
+                "Background service unavailable",
+                msg.as_str(),
+                Some("Reconnect"),
+            )
         } else if self.devices.is_empty() {
             (
                 I::Usb,
@@ -692,7 +780,13 @@ impl DroidBridgeApp {
                     .rounded(radius::SMALL)
                     .cursor_pointer()
                     .when(selected, |d| d.bg(p.selection))
-                    .hover(|s| s.bg(if selected { p.selection.blend(p.hover) } else { p.hover }))
+                    .hover(|s| {
+                        s.bg(if selected {
+                            p.selection.blend(p.hover)
+                        } else {
+                            p.hover
+                        })
+                    })
                     .on_click(cx.listener(move |v, ev: &ClickEvent, _, cx| {
                         v.context_menu = None;
                         if ev.click_count() >= 2 {
@@ -724,23 +818,50 @@ impl DroidBridgeApp {
                             .min_w_0()
                             .gap(space::SM)
                             .items_center()
-                            .child(Icon::new(file_icon(entry)).size(icon::MD).text_color(if entry.is_dir() { p.accent } else { p.secondary }))
-                            .child(ty::BODY.apply(div()).flex_1().min_w_0().truncate().child(entry.name.clone())),
+                            .child(Icon::new(file_icon(entry)).size(icon::MD).text_color(
+                                if entry.is_dir() {
+                                    p.accent
+                                } else {
+                                    p.secondary
+                                },
+                            ))
+                            .child(
+                                ty::BODY
+                                    .apply(div())
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(entry.name.clone()),
+                            ),
                     )
-                    .child(ty::CAPTION.apply(div()).w(rems(6.5)).text_right().text_color(p.secondary).child(size_label))
-                    .child(ty::CAPTION.apply(div()).w(rems(9.5)).text_right().text_color(p.secondary).child(date_label))
+                    .child(
+                        ty::CAPTION
+                            .apply(div())
+                            .w(rems(6.5))
+                            .text_right()
+                            .text_color(p.secondary)
+                            .child(size_label),
+                    )
+                    .child(
+                        ty::CAPTION
+                            .apply(div())
+                            .w(rems(9.5))
+                            .text_right()
+                            .text_color(p.secondary)
+                            .child(date_label),
+                    )
                     .child(
                         h_flex()
                             .w(rems(7.5))
                             .justify_end()
                             .gap(px(2.))
                             .when(!entry.is_dir(), |d| {
-                                d.child(icon_btn(I::Download, "Download to Mac", p).on_click(cx.listener(
-                                    move |v, _, _, cx| {
+                                d.child(icon_btn(I::Download, "Download to Mac", p).on_click(
+                                    cx.listener(move |v, _, _, cx| {
                                         cx.stop_propagation();
                                         v.download_entry(&e_dl, cx);
-                                    },
-                                )))
+                                    }),
+                                ))
                             })
                             .child(icon_btn(I::Pencil, "Rename", p).on_click(cx.listener(
                                 move |v, _, window, cx| {
@@ -812,8 +933,24 @@ impl DroidBridgeApp {
                             .items_center()
                             .gap(space::SM)
                             .child(Icon::new(dir_icon).size(icon::SM).text_color(p.accent))
-                            .child(ty::BODY.apply(div()).flex_1().min_w_0().truncate().child(tx.filename.clone()))
-                            .child(ty::CAPTION.apply(div()).text_color(if tx.state == "failed" { p.danger } else { p.secondary }).child(status_detail))
+                            .child(
+                                ty::BODY
+                                    .apply(div())
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(tx.filename.clone()),
+                            )
+                            .child(
+                                ty::CAPTION
+                                    .apply(div())
+                                    .text_color(if tx.state == "failed" {
+                                        p.danger
+                                    } else {
+                                        p.secondary
+                                    })
+                                    .child(status_detail),
+                            )
                             .when(tx.is_active(), |d| {
                                 d.child(icon_btn(I::X, "Cancel transfer", p).on_click(cx.listener(
                                     move |v, _, _, cx| v.cancel_transfer(tx_id.clone(), cx),
@@ -822,18 +959,13 @@ impl DroidBridgeApp {
                     )
                     .when(tx.is_active(), |d| {
                         d.child(
-                            div()
-                                .w_full()
-                                .h(px(3.))
-                                .rounded_full()
-                                .bg(p.divider)
-                                .child(
-                                    div()
-                                        .h_full()
-                                        .w(relative(tx.fraction()))
-                                        .rounded_full()
-                                        .bg(p.accent),
-                                ),
+                            div().w_full().h(px(3.)).rounded_full().bg(p.divider).child(
+                                div()
+                                    .h_full()
+                                    .w(relative(tx.fraction()))
+                                    .rounded_full()
+                                    .bg(p.accent),
+                            ),
                         )
                     }),
             );
@@ -851,14 +983,21 @@ impl DroidBridgeApp {
                         .py(space::XS)
                         .items_center()
                         .justify_between()
-                        .child(ty::CAPTION.apply(div()).text_color(p.secondary).child("TRANSFER QUEUE"))
+                        .child(
+                            ty::CAPTION
+                                .apply(div())
+                                .text_color(p.secondary)
+                                .child("TRANSFER QUEUE"),
+                        )
                         .child(
                             btn("clear-tx", "Clear finished transfers", p)
                                 .px(space::XS)
                                 .h(rems(1.5))
                                 .text_color(p.secondary)
                                 .child(ty::CAPTION.apply(div()).child("Clear finished"))
-                                .on_click(cx.listener(|v, _, _, cx| v.clear_finished_transfers(cx))),
+                                .on_click(
+                                    cx.listener(|v, _, _, cx| v.clear_finished_transfers(cx)),
+                                ),
                         ),
                 )
                 .child(rows),
@@ -890,7 +1029,12 @@ impl DroidBridgeApp {
                             .border(BORDER)
                             .border_color(p.border)
                             .child(ty::LABEL.apply(div()).child("Default download folder"))
-                            .child(ty::CAPTION.apply(div()).text_color(p.secondary).child(self.default_download_dir.clone()))
+                            .child(
+                                ty::CAPTION
+                                    .apply(div())
+                                    .text_color(p.secondary)
+                                    .child(self.default_download_dir.clone()),
+                            )
                             .child(
                                 h_flex().pt(space::XS).child(
                                     btn("pick-dl-dir", "Choose folder", p)
@@ -899,7 +1043,9 @@ impl DroidBridgeApp {
                                         .bg(p.accent)
                                         .text_color(p.accent_text)
                                         .child("Choose Folder…")
-                                        .on_click(cx.listener(|v, _, window, cx| v.choose_download_folder(window, cx))),
+                                        .on_click(cx.listener(|v, _, window, cx| {
+                                            v.choose_download_folder(window, cx)
+                                        })),
                                 ),
                             ),
                     )
@@ -913,20 +1059,27 @@ impl DroidBridgeApp {
                             .border_color(p.border)
                             .child(ty::LABEL.apply(div()).child("File conflict policy"))
                             .child(
-                                h_flex()
-                                    .gap(space::XS)
-                                    .pt(space::XS)
-                                    .children(["rename", "fail", "skip", "overwrite"].into_iter().enumerate().map(|(ix, opt)| {
-                                        let active = policy == opt;
-                                        btn(("policy", ix), opt, p)
-                                            .h(rems(1.875))
-                                            .px(space::SM)
-                                            .when(active, |d| d.bg(p.selection).border_color(p.accent))
-                                            .child(ty::CAPTION.apply(div()).child(opt))
-                                            .on_click(cx.listener(move |v, _, _, cx| {
-                                                v.update_option(json!({ "conflict_policy": opt }), cx);
-                                            }))
-                                    })),
+                                h_flex().gap(space::XS).pt(space::XS).children(
+                                    ["rename", "fail", "skip", "overwrite"]
+                                        .into_iter()
+                                        .enumerate()
+                                        .map(|(ix, opt)| {
+                                            let active = policy == opt;
+                                            btn(("policy", ix), opt, p)
+                                                .h(rems(1.875))
+                                                .px(space::SM)
+                                                .when(active, |d| {
+                                                    d.bg(p.selection).border_color(p.accent)
+                                                })
+                                                .child(ty::CAPTION.apply(div()).child(opt))
+                                                .on_click(cx.listener(move |v, _, _, cx| {
+                                                    v.update_option(
+                                                        json!({ "conflict_policy": opt }),
+                                                        cx,
+                                                    );
+                                                }))
+                                        }),
+                                ),
                             ),
                     )
                     .child(
@@ -940,8 +1093,14 @@ impl DroidBridgeApp {
                             .border_color(p.border)
                             .child(
                                 v_flex()
-                                    .child(ty::LABEL.apply(div()).child("Show hidden files (dotfiles)"))
-                                    .child(ty::CAPTION.apply(div()).text_color(p.secondary).child("Include files starting with '.' in Android directories.")),
+                                    .child(
+                                        ty::LABEL
+                                            .apply(div())
+                                            .child("Show hidden files (dotfiles)"),
+                                    )
+                                    .child(ty::CAPTION.apply(div()).text_color(p.secondary).child(
+                                        "Include files starting with '.' in Android directories.",
+                                    )),
                             )
                             .child(
                                 btn("toggle-hidden", "Toggle hidden files", p)
@@ -950,7 +1109,10 @@ impl DroidBridgeApp {
                                     .when(show_hidden, |d| d.bg(p.selection).border_color(p.accent))
                                     .child(if show_hidden { "On" } else { "Off" })
                                     .on_click(cx.listener(move |v, _, _, cx| {
-                                        v.update_option(json!({ "show_hidden_files": !show_hidden }), cx);
+                                        v.update_option(
+                                            json!({ "show_hidden_files": !show_hidden }),
+                                            cx,
+                                        );
                                     })),
                             ),
                     )
@@ -966,7 +1128,12 @@ impl DroidBridgeApp {
                             .child(
                                 v_flex()
                                     .child(ty::LABEL.apply(div()).child("Preserve file timestamps"))
-                                    .child(ty::CAPTION.apply(div()).text_color(p.secondary).child("Send local modification times during uploads.")),
+                                    .child(
+                                        ty::CAPTION
+                                            .apply(div())
+                                            .text_color(p.secondary)
+                                            .child("Send local modification times during uploads."),
+                                    ),
                             )
                             .child(
                                 btn("toggle-ts", "Toggle preserve timestamps", p)
@@ -975,7 +1142,10 @@ impl DroidBridgeApp {
                                     .when(preserve_ts, |d| d.bg(p.selection).border_color(p.accent))
                                     .child(if preserve_ts { "On" } else { "Off" })
                                     .on_click(cx.listener(move |v, _, _, cx| {
-                                        v.update_option(json!({ "preserve_timestamps": !preserve_ts }), cx);
+                                        v.update_option(
+                                            json!({ "preserve_timestamps": !preserve_ts }),
+                                            cx,
+                                        );
                                     })),
                             ),
                     ),
@@ -1037,7 +1207,11 @@ impl DroidBridgeApp {
                     .px(space::SM)
                     .justify_start()
                     .child("Rename")
-                    .on_click(cx.listener(move |v, _, window, cx| v.open_rename_modal(&e_ren, window, cx))),
+                    .on_click(
+                        cx.listener(move |v, _, window, cx| {
+                            v.open_rename_modal(&e_ren, window, cx)
+                        }),
+                    ),
             )
             .child(
                 btn("ctx-del", "Delete", p)
@@ -1138,9 +1312,15 @@ impl DroidBridgeApp {
                                         .h(rems(1.875))
                                         .px(space::MD)
                                         .bg(if danger { p.danger } else { p.accent })
-                                        .text_color(if danger { gpui::white() } else { p.accent_text })
+                                        .text_color(if danger {
+                                            gpui::white()
+                                        } else {
+                                            p.accent_text
+                                        })
                                         .child(confirm_label)
-                                        .on_click(cx.listener(|v, _, window, cx| v.submit_modal(window, cx))),
+                                        .on_click(cx.listener(|v, _, window, cx| {
+                                            v.submit_modal(window, cx)
+                                        })),
                                 ),
                         ),
                 ),
@@ -1157,23 +1337,18 @@ impl Render for DroidBridgeApp {
         }
 
         let main_pane = if self.page == Page::Settings {
-            h_flex()
-                .flex_1()
-                .min_h_0()
-                .px(px(8.))
-                .pb(px(8.))
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .min_h_0()
-                        .rounded(radius::LARGE)
-                        .border(BORDER)
-                        .border_color(p.border)
-                        .bg(p.content)
-                        .overflow_hidden()
-                        .child(self.settings_page(cx)),
-                )
+            h_flex().flex_1().min_h_0().px(px(8.)).pb(px(8.)).child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .rounded(radius::LARGE)
+                    .border(BORDER)
+                    .border_color(p.border)
+                    .bg(p.content)
+                    .overflow_hidden()
+                    .child(self.settings_page(cx)),
+            )
         } else {
             let content_area = if self.visible_entries.is_empty() {
                 self.empty_browser(cx)
@@ -1265,7 +1440,11 @@ impl Render for DroidBridgeApp {
                         .border_color(p.accent)
                         .gap(space::SM)
                         .child(Icon::new(I::Upload).size(icon::XL).text_color(p.accent))
-                        .child(ty::TITLE.apply(div()).child("Drop files to upload to Android device")),
+                        .child(
+                            ty::TITLE
+                                .apply(div())
+                                .child("Drop files to upload to Android device"),
+                        ),
                 )
             })
     }
