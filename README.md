@@ -1,9 +1,7 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/logo-light.svg">
-    <img alt="DroidBridge" src="assets/branding/logo.svg" width="520">
-  </picture>
+  <img src="assets/branding/icon.png" alt="DroidBridge Logo" width="128">
+
+  <h1>DroidBridge</h1>
 
   <p><strong>Your Android storage, connected to your Mac.</strong></p>
 
@@ -15,7 +13,7 @@
 
 ---
 
-DroidBridge lets macOS users browse and manage Android phone storage directly over USB using the Media Transfer Protocol (MTP). It follows the same three-crate daemon architecture as [HyperDownload](https://github.com/gelenmedya/hyperdownload): a pure-Rust MTP engine (`db-mtp-engine`), a local loopback JSON-RPC service (`droidbridge`), and a standalone GPUI window (`droidbridge-window`) alongside a Swift/AppKit host adapter for [RustyFiles](https://github.com/gelenmedya/rustyfiles).
+DroidBridge lets macOS users browse and manage Android phone storage directly over USB using the Media Transfer Protocol (MTP). It separates a pure-Rust MTP engine (`db-mtp-engine`), a local loopback JSON-RPC service (`droidbridge`), and a standalone GPUI window (`droidbridge-window`) alongside a Swift/AppKit host adapter for [RustyFiles](https://github.com/gelenmedya/rustyfiles).
 
 ## Preview
 
@@ -74,7 +72,7 @@ Detailed design notes, security invariants, and JSON-RPC schemas live in [docs/a
 
 ### Standalone Build & Archives
 
-- Automated release archives (`droidbridge-<version>-macos-arm64.zip`, `droidbridge-<version>-macos-x64.zip`) are produced by `.github/workflows/release.yml` when tagged (`v*`).
+- Prebuilt release archives (`droidbridge-<version>-macos-arm64.zip`, `droidbridge-<version>-macos-x64.zip`) are available on [GitHub Releases](https://github.com/altafpasha/droidbridge/releases) and automated via `.github/workflows/release.yml` when tagged (`v*`).
 - Unpack `DroidBridge.app` to `/Applications` or launch it from your RustyFiles add-on folder. See [docs/installation.md](docs/installation.md) and [docs/code-signing-and-notarization.md](docs/code-signing-and-notarization.md) for current ad-hoc vs Developer ID signing status.
 
 ## Build from Source & Development Setup
@@ -136,4 +134,4 @@ See [docs/hardware-verification.md](docs/hardware-verification.md) for the compl
 
 ## License & Acknowledgements
 
-Licensed under the [MIT License](LICENSE). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled/linked upstream crates (`mtp-rs`, `nusb`, `axum`, `tokio`, `rf-ui`, `rf-gpui`, Lucide icons). Inspired by [HyperDownload](https://github.com/gelenmedya/hyperdownload) and built for [RustyFiles](https://github.com/gelenmedya/rustyfiles).
+Licensed under the [MIT License](LICENSE). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled/linked upstream crates (`mtp-rs`, `nusb`, `axum`, `tokio`, `rf-ui`, `rf-gpui`, Lucide icons). Built for [RustyFiles](https://github.com/gelenmedya/rustyfiles).
