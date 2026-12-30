@@ -20,7 +20,7 @@
 
 ---
 
-DroidBridge lets macOS users browse and manage Android phone storage directly over USB using the Media Transfer Protocol (MTP). It separates a pure-Rust MTP engine (`db-mtp-engine`), a local loopback JSON-RPC service (`droidbridge`), and a standalone GPUI window (`droidbridge-window`) alongside a Swift/AppKit host adapter for [RustyFiles](https://github.com/gelenmedya/rustyfiles).
+DroidBridge lets macOS users browse and manage Android phone storage directly over USB using the Media Transfer Protocol (MTP). It separates a pure-Rust MTP engine (`db-mtp-engine`), a local loopback JSON-RPC service (`droidbridge`), and a standalone GPUI window (`droidbridge-window`). DroidBridge is an experimental macOS community add-on for [RustyFiles](https://github.com/gelenmedya/rustyfiles) that provides Android USB MTP file browsing and transfers through the standalone DroidBridge application; RustyFiles can install and launch the standalone application. Native in-tab browsing inside RustyFiles is not currently available in the unpatched upstream application (a separate host adapter proposal is documented in [docs/rustyfiles-integration.md](docs/rustyfiles-integration.md)).
 
 ## Preview
 
@@ -36,7 +36,7 @@ DroidBridge lets macOS users browse and manage Android phone storage directly ov
 - **Safe storage browsing & CRUD**: enumerates internal storage and SD volumes (when exposed by the device), lists directories with sizes and timestamps, creates folders, and renames or deletes files/folders using canonical virtual paths (`<storage_key>/<path>`) rather than volatile MTP handles.
 - **Streaming file transfers & cancellation**: chunked upload/download streaming (without buffering whole large files in RAM), duplicate conflict policies (`fail`, `rename`, `overwrite`, `skip`), live speed/ETA reporting, and mid-transfer cancellation with `.dbpart` temporary cleanup.
 - **Authenticated loopback daemon (`droidbridge`)**: binds `127.0.0.1:0`, writes `0600` `rpc.json` discovery metadata, guards HTTP requests against foreign `Host`/`Origin` headers, verifies 256-bit bearer tokens in constant time, and cleans up `rpc.json` on shutdown.
-- **Standalone macOS UI (`droidbridge-window`) & RustyFiles integration**: glass/dark/light GPUI desktop browser sharing a single `droidbridge serve` process via `host.json`, plus direct sidebar, breadcrumb, and Status Center integration inside RustyFiles.
+- **Standalone macOS UI (`droidbridge-window`)**: glass/dark/light GPUI desktop browser sharing a single `droidbridge serve` process, following RustyFiles' `look.json` theme/language when installed via RustyFiles.
 
 ## Architecture Overview
 
@@ -46,7 +46,7 @@ flowchart LR
     Engine <--> Daemon["droidbridge serve<br/>127.0.0.1:0 · HTTP Guard · JSON-RPC 2.0"]
     Daemon -->|"Atomic 0600"| RpcFile["rpc.json & options.json"]
     Standalone["droidbridge-window (GPUI + rf-ui)"] <-->|"POST /jsonrpc (token:...)"| Daemon
-    RustyFiles["RustyFiles macOS Host<br/>Sidebar · DroidBridgePage · StatusCenter"] <-->|"POST /jsonrpc (token:...)"| Daemon
+    RustyFiles["Proposed RustyFiles Host<br/>Sidebar · DroidBridgePage · StatusCenter"] <-->|"POST /jsonrpc (token:...)"| Daemon
     RustyFiles -->|"host.json"| Standalone
 ```
 
@@ -59,14 +59,14 @@ Detailed design notes, security invariants, and JSON-RPC schemas live in [docs/a
 | MTP / USB Transport | Rust `2024` (`>= 1.90`), `mtp-rs` `0.43.1`, `nusb` |
 | Service & Local RPC | `tokio`, `axum` `0.8`, `serde_json`, `getrandom` |
 | Standalone macOS UI | `gpui` / `rf-gpui`, `rf-ui`, `font-kit` CoreText, `ureq` |
-| RustyFiles Host Adapter | Swift 6 / AppKit (`DroidBridge.swift`, `DroidBridgePage.swift`) |
+| RustyFiles Host Adapter (Separate PR) | Swift 6 / AppKit (`DroidBridge.swift`, `DroidBridgePage.swift`) |
 | Bundling & Tooling | `scripts/package-macos.sh`, CoreGraphics `.icns` generator (`scripts/make_icon.swift`), GitHub Actions |
 
 ## System Requirements
 
 - **Operating System**: macOS 13.0 or newer (`aarch64-apple-darwin` Apple Silicon tested locally; `x86_64-apple-darwin` Intel cross-compiled).
 - **Android Device**: USB cable capable of data transfer, unlocked phone set to **File Transfer / Android Auto (MTP)** mode.
-- **Optional RustyFiles Integration**: RustyFiles macOS build including the host adapter ([docs/rustyfiles-integration.md](docs/rustyfiles-integration.md)).
+- **Separate RustyFiles Host Integration Proposal**: Native in-tab browsing is not currently available in unpatched upstream RustyFiles; see [docs/rustyfiles-integration.md](docs/rustyfiles-integration.md) for the separate host adapter proposal.
 
 ## Download
 
@@ -95,8 +95,9 @@ Download the latest release (`v0.1.1`) from the [DroidBridge Download Page](http
 
 ### Via RustyFiles Add-on Store
 
-1. Open **RustyFiles → Settings → Add-ons** (requires a build with the host adapter; see [docs/installation.md](docs/installation.md)).
-2. Install **DroidBridge** — RustyFiles downloads `droidbridge-<version>-macos-<arch>.zip`, verifies its SHA-256 digest, and launches the background service automatically.
+1. Open **RustyFiles → Settings → Add-ons** (see [docs/installation.md](docs/installation.md)).
+2. Click **Install** next to **DroidBridge** — RustyFiles downloads `droidbridge-<version>-macos-<arch>.zip`, verifies its SHA-256 digest, and unpacks `DroidBridge.app` into `~/Library/Application Support/rustyfiles/addons/droidbridge/<version>/`.
+3. Click **Open** to launch the standalone `DroidBridge.app` window (native in-tab browsing is not currently available in unpatched upstream RustyFiles).
 
 ## Build from Source & Package DMG
 
@@ -120,10 +121,10 @@ Cross-compilation (`x86_64-apple-darwin`) and RustyFiles local manifest setup ar
 
 1. Connect your Android device via USB.
 2. Unlock the phone and tap the USB notification → **File transfer / Android Auto**.
-3. Click your device in **DroidBridge** (or in the **RustyFiles** sidebar) to select **Internal shared storage** (or SD storage if exposed).
+3. Click your device in **DroidBridge** to select **Internal shared storage** (or SD storage if exposed).
 4. Double-click folders to navigate, drag files onto the window (or click **Upload**) to copy to the phone, and double-click or right-click files to download to `~/Downloads`, rename, or delete.
 
-When launched standalone from `/Applications/DroidBridge.app`, quitting DroidBridge automatically shuts down its spawned `droidbridge serve` daemon and releases USB MTP. If RustyFiles already owns a running daemon, DroidBridge discovers `rpc.json` via `host.json` and shares one USB session without stopping RustyFiles' daemon on window close.
+When launched standalone (`/Applications/DroidBridge.app`), preferences (`options.json`, `window.json`) and temporary runtime state (`rpc.json`) live in `~/Library/Application Support/DroidBridge`. When installed and launched through RustyFiles **Settings → Add-ons**, they live in `~/Library/Application Support/rustyfiles/droidbridge`. `rpc.json` is temporary runtime state and is cleaned up during normal shutdown (`db.shutdown` on quit, `SIGINT`, or `SIGTERM`).
 
 ## Troubleshooting
 

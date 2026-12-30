@@ -74,13 +74,13 @@ flowchart TB
 
 ### 3. Standalone macOS UI (`crates/droidbridge-window`)
 
-- **Daemon Discovery (`client.rs`)**: Reads sibling `host.json` (written by RustyFiles into `DroidBridge.app/Contents/MacOS/host.json`) or automatically detects `~/Library/Application Support/rustyfiles/droidbridge/rpc.json` so standalone `DroidBridge.app` reuses RustyFiles' already-connected daemon rather than spawning a second conflicting MTP process.
+- **Daemon Discovery (`client.rs`)**: Uses `~/Library/Application Support/DroidBridge` when launched standalone, or `~/Library/Application Support/rustyfiles/droidbridge` when installed under `rustyfiles/addons/droidbridge/` (or when sibling `host.json` / an active `rpc.json` is present). `rpc.json` is temporary runtime state cleaned up on normal shutdown (`db.shutdown`, `SIGINT`, or `SIGTERM`), while `options.json` and `window.json` store user preferences and window geometry.
 - **Appearance (`look.rs`, `app.rs`)**: Uses `gpui_platform` (`font-kit`, `image`, `runtime_shaders`), follows system Light/Dark/Black appearance and `RUSTYFILES_LOOK` (`look.json`), defaults to `WindowBackgroundAppearance::Blurred` frosted glass, and renders file rows inside an inset floating card matching RustyFiles macOS metrics.
 - **Views (`view.rs`, `model.rs`, `launch.rs`)**: Supports `--theme`, `--lang`, `--settings`, `--device <id>`, keyboard shortcuts (`Cmd+F`, `Cmd+R`, `Esc`), file drag-and-drop upload, modal rename/delete/new-folder dialogs, and an expandable transfer queue drawer.
 
-### 4. RustyFiles Host Integration
+### 4. RustyFiles Host Integration (Separate Proposal)
 
-Documented in [rustyfiles-integration.md](rustyfiles-integration.md) and captured as a self-contained host diff in [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch).
+Native sidebar and in-tab browsing inside RustyFiles are not currently available in the unpatched upstream RustyFiles application (which installs and launches standalone `DroidBridge.app`). The separate host adapter proposal is documented in [rustyfiles-integration.md](rustyfiles-integration.md) and captured as a self-contained host diff in [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch).
 
 ### 5. Packaging & Distribution
 

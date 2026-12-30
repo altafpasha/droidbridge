@@ -1,4 +1,6 @@
-# RustyFiles macOS Host Integration
+# RustyFiles macOS Host Integration (Separate Proposal)
+
+> **Status:** Native in-tab browsing and sidebar integration inside RustyFiles are **not** currently available in the unpatched upstream `gelenmedya/rustyfiles` Mac application. Unpatched RustyFiles installs DroidBridge from **Settings → Add-ons** and launches the standalone `DroidBridge.app` window via **Open**. The changes documented below belong to a separate host integration PR (`PR #7290` / `docs/rustyfiles-macos-host-adapter.patch`).
 
 ## Architecture Overview
 

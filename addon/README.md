@@ -28,7 +28,14 @@ RF_ADDONS_MANIFEST="https://raw.githubusercontent.com/altafpasha/droidbridge/mai
 2. Click **Install** next to **DroidBridge** (RustyFiles downloads the macOS archive matching the user's CPU, verifies SHA-256, and unpacks into `~/Library/Application Support/rustyfiles/addons/droidbridge/<version>/`).
 3. Click **Open** to launch DroidBridge (`DroidBridge.app` automatically inherits RustyFiles' theme/language via `look.json`).
 
-> **Note:** Native in-tab sidebar browsing (`OnePlus 13R` in RustyFiles' sidebar and right-click Copy/Paste inside RustyFiles tabs) requires either a RustyFiles build patched with [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch) or an upstream RustyFiles release that includes the host adapter. Unpatched RustyFiles launches the standalone `DroidBridge.app` window (which already has full Mac ↔ Android Copy/Paste).
+> **Note:** DroidBridge is an experimental macOS community add-on that provides Android USB MTP file browsing and transfers through the standalone DroidBridge application. RustyFiles can install and launch the standalone application. Native in-tab browsing inside RustyFiles is not currently available in the unpatched upstream application (it is proposed separately in [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch)).
+
+### Preferences & Temporary Runtime State
+
+- **Standalone application**: `~/Library/Application Support/DroidBridge`
+- **RustyFiles-hosted application** (installed under `~/Library/Application Support/rustyfiles/addons/droidbridge/`): `~/Library/Application Support/rustyfiles/droidbridge`
+
+Both locations store `options.json` and `window.json`, along with `rpc.json` as temporary runtime state that is cleaned up during normal shutdown (`db.shutdown`, `SIGINT`, or `SIGTERM`).
 
 ### Option B: Standalone Mac Installer (`.dmg`)
 
@@ -59,8 +66,8 @@ Upstream `gelenmedya/rustyfiles` enforces strict rules in [`docs/addons.md`](htt
      ```
    - Open a PR titled **`DroidBridge joins the add-on list`** linking:
      - Your GitHub Actions tag release run URL
-     - `--uninstall` behavior and local data directory (`~/Library/Application Support/DroidBridge`)
+     - `--uninstall` behavior (`droidbridge --uninstall` exits cleanly with no LaunchAgents/system changes outside its folder) and preferences/runtime-state paths (`~/Library/Application Support/rustyfiles/droidbridge` when hosted by RustyFiles; `~/Library/Application Support/DroidBridge` standalone; `rpc.json` is temporary runtime state cleaned up on normal shutdown)
      - Network behavior (`100%` local USB + `127.0.0.1` loopback RPC only)
      - Tested macOS architectures & real Android device hardware verification + screenshot.
-4. **Optional Host UI Integration PR**:
-   - If you also want all upstream RustyFiles macOS users to get native sidebar browsing + Status Center Copy/Paste without clicking **Open**, submit a separate PR (or coordinate in RustyFiles Discord `#development`) using [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch).
+4. **Separate Host UI Integration PR**:
+   - Native sidebar browsing and in-tab Status Center transfers are not part of the marketplace listing PR or unpatched upstream RustyFiles; they live separately in [rustyfiles-macos-host-adapter.patch](rustyfiles-macos-host-adapter.patch).
